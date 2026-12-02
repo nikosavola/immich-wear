@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
  * Wire values match the JSON exactly (IMAGE/VIDEO/AUDIO/OTHER), so no custom serial names needed.
  */
 @Serializable
-enum class AssetTypeEnum {
+public enum class AssetTypeEnum {
   IMAGE,
   VIDEO,
   AUDIO,
@@ -14,7 +14,7 @@ enum class AssetTypeEnum {
 }
 
 @Serializable
-data class AssetDto(
+public data class AssetDto(
   val id: String,
   val type: AssetTypeEnum,
   val originalFileName: String,
@@ -32,7 +32,7 @@ data class AssetDto(
 )
 
 @Serializable
-data class ExifInfoDto(
+public data class ExifInfoDto(
   val make: String? = null,
   val model: String? = null,
   val lensModel: String? = null,

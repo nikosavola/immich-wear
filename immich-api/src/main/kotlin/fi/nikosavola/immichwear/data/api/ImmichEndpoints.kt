@@ -6,10 +6,10 @@ package fi.nikosavola.immichwear.data.api
 // the real server. Coil image requests use the same placeholder + the same OkHttpClient (see
 // AppContainer), so a thumbnail URL can be built here from just an asset id, with no dependency on
 // the live settings value.
-const val PLACEHOLDER_BASE_URL = "http://immich.invalid/"
+public const val PLACEHOLDER_BASE_URL: String = "http://immich.invalid/"
 
 /** Wire values match [AssetMediaSize] in the Immich OpenAPI spec. */
-enum class AssetThumbnailSize(internal val wireValue: String) {
+public enum class AssetThumbnailSize(internal val wireValue: String) {
   /** Small square crop, for grid rows. */
   THUMBNAIL("thumbnail"),
 
@@ -21,5 +21,5 @@ enum class AssetThumbnailSize(internal val wireValue: String) {
   PREVIEW("preview"),
 }
 
-fun thumbnailUrl(assetId: String, size: AssetThumbnailSize): String =
+public fun thumbnailUrl(assetId: String, size: AssetThumbnailSize): String =
   "${PLACEHOLDER_BASE_URL}api/assets/$assetId/thumbnail?size=${size.wireValue}"

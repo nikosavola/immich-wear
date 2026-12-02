@@ -119,7 +119,7 @@ tasks.register("formatAll") {
 
 tasks.register("lintAll") {
   group = "verification"
-  description = "Run ktfmt, ktlint, detekt and Android Lint checks"
+  description = "Run ktfmt, ktlint, detekt, Android Lint and API dump checks"
   dependsOn(
     "ktfmtCheck",
     ":wear:ktfmtCheckScripts",
@@ -137,6 +137,8 @@ tasks.register("lintAll") {
     ":immich-api:ktfmtCheckKotlin",
     ":immich-api:ktlintCheck",
     ":immich-api:detekt",
+    // Fails when the published API surface differs from the committed immich-api/api dump.
+    ":immich-api:checkKotlinAbi",
     ":mobile:ktfmtCheckScripts",
     ":mobile:ktfmtSourcesNotEmpty",
     ":mobile:ktfmtCheckKotlin",
