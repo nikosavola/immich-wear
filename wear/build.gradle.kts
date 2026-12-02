@@ -124,6 +124,15 @@ android {
 
 kotlin { jvmToolchain(21) }
 
+composeCompiler {
+  stabilityConfigurationFiles.add(layout.projectDirectory.file("compose-stability.conf"))
+  // Off by default. Run with -PcomposeReports to write stability reports to build/compose_compiler.
+  if (providers.gradleProperty("composeReports").isPresent) {
+    reportsDestination = layout.buildDirectory.dir("compose_compiler")
+    metricsDestination = layout.buildDirectory.dir("compose_compiler")
+  }
+}
+
 dependencies {
   implementation(libs.kotlin.stdlib)
   implementation(libs.androidx.core.ktx)
