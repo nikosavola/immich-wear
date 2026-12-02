@@ -132,9 +132,8 @@ class LoginScreenTest {
     waitForText(string(R.string.login_send_failed))
   }
 
-  // Regression test for the bug this session found and fixed: serverUrl/apiKey used plain
-  // `remember` instead of `rememberSaveable`, silently wiping typed input on any configuration
-  // change (e.g. rotating the phone) since `remember` alone doesn't survive activity recreation.
+  // serverUrl and apiKey must use `rememberSaveable`: plain `remember` does not survive activity
+  // recreation, so typed input would vanish on a configuration change such as rotating the phone.
   @Test
   fun `typed fields survive a configuration change`() {
     val restorationTester = StateRestorationTester(composeRule)
