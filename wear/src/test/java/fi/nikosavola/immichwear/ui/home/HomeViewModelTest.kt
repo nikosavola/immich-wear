@@ -7,7 +7,6 @@ import fi.nikosavola.immichwear.data.SettingsStore
 import fi.nikosavola.immichwear.data.api.createImmichClients
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -44,7 +43,7 @@ class HomeViewModelTest {
 
   // Opened by the test to let the gated memories responses through.
   private val memoriesGate = CountDownLatch(1)
-  private val memoriesRequests = AtomicInteger()
+  private val firstMemoriesArrived = CountDownLatch(1)
   private val memoriesArrived = CountDownLatch(2)
 
   @Before
@@ -96,7 +95,7 @@ class HomeViewModelTest {
               MockResponse().setBody(heroBody("hero-$key"))
             }
             request.path?.startsWith("/api/memories") == true -> {
-              memoriesRequests.incrementAndGet()
+              firstMemoriesArrived.countDown()
               memoriesArrived.countDown()
               memoriesGate.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)
               MockResponse().setBody(memoriesBody("memory-$key"))
@@ -137,9 +136,9 @@ class HomeViewModelTest {
     serve()
     connect("k1")
     val viewModel = HomeViewModel(settingsStore, repository)
-    // The first generation's memories request is now blocked at the server.
     withTimeout(TIMEOUT_MS) { viewModel.uiState.first { it.hasHero() } }
-    assertTrue(memoriesRequests.get() >= 1)
+    // The hero is published independently, so wait for the first memories request to be in flight.
+    assertTrue(firstMemoriesArrived.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
 
     settingsStore.setApiKey("k2")
     // Second generation's memories request has arrived too, so the first one is truly in flight.
