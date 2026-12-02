@@ -9,7 +9,11 @@ plugins {
   `maven-publish`
 }
 
-kotlin { jvmToolchain(21) }
+kotlin {
+  jvmToolchain(21)
+  explicitApi()
+  @OptIn(org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation::class) abiValidation()
+}
 
 // Versioned by the release tag, not by :wear/:mobile's versionName literals: publish.yml already
 // has the tag in hand, and it is the one thing that has to agree with what the registry serves.

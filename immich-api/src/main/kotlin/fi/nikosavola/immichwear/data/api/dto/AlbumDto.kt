@@ -3,7 +3,7 @@ package fi.nikosavola.immichwear.data.api.dto
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class AlbumDto(
+public data class AlbumDto(
   val id: String,
   val albumName: String,
   val assetCount: Int,

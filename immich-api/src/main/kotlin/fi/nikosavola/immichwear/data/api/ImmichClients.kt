@@ -20,7 +20,7 @@ private val jsonMediaType = "application/json".toMediaType()
  * share the exact same authenticated, base-URL-aware pipeline for image requests instead of
  * duplicating the header/host logic.
  */
-class ImmichClients(val api: ImmichApi, val okHttpClient: OkHttpClient)
+public class ImmichClients(public val api: ImmichApi, public val okHttpClient: OkHttpClient)
 
 /**
  * @param apiKey read on every request, not captured once: the key lives in user-editable settings
@@ -29,7 +29,7 @@ class ImmichClients(val api: ImmichApi, val okHttpClient: OkHttpClient)
  *   to already be normalized (scheme + host + optional path prefix, single trailing slash) by
  *   SettingsStore; see its serverUrl normalizer.
  */
-fun createImmichClients(apiKey: () -> String?, serverBaseUrl: () -> String?): ImmichClients {
+public fun createImmichClients(apiKey: () -> String?, serverBaseUrl: () -> String?): ImmichClients {
   val okHttpClient =
     OkHttpClient.Builder()
       .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)

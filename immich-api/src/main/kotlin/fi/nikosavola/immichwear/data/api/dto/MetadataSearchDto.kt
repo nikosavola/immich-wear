@@ -3,7 +3,7 @@ package fi.nikosavola.immichwear.data.api.dto
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class MetadataSearchRequest(
+public data class MetadataSearchRequest(
   val size: Int,
   val order: String = "desc",
   // Null (all albums) for the timeline; a single-element list to scope to one album, since the
@@ -16,10 +16,10 @@ data class MetadataSearchRequest(
   val isFavorite: Boolean? = null,
 )
 
-@Serializable data class SearchMetadataResponse(val assets: SearchAssetResponse)
+@Serializable public data class SearchMetadataResponse(val assets: SearchAssetResponse)
 
 @Serializable
-data class SearchAssetResponse(
+public data class SearchAssetResponse(
   val items: List<AssetDto>,
   // The server sends this as the next page *number* formatted as a string; null means this was
   // the last page. ImmichRepository parses it defensively (stops pagination rather than crashing

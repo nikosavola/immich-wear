@@ -9,7 +9,7 @@ import kotlinx.serialization.json.Json
 // encodeDefaults = true: without it, MetadataSearchRequest.order would be silently dropped from
 // the wire whenever it's set to its own default ("desc"), leaving pagination ordering to the
 // server's undocumented default instead of the explicit value the repository asked for.
-val immichJson: Json = Json {
+public val immichJson: Json = Json {
   ignoreUnknownKeys = true
   explicitNulls = false
   encodeDefaults = true
