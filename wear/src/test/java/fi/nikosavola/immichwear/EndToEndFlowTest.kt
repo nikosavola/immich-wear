@@ -51,11 +51,9 @@ class EndToEndFlowTest {
   @Before
   fun setUp() {
     server = MockWebServer()
-    // A routing dispatcher instead of strict-order enqueue(): HomeViewModel now fires its own
-    // hero-photo fetch as soon as it observes a connected Settings state, racing the test's own
-    // explicit steps (Timeline's fetch, AssetDetailViewModel's sibling lookup and EXIF enrichment)
-    // for arrival order at the server - matching by path keeps this test correct regardless of
-    // which of those requests actually lands first.
+    // Routes by path because requests race for arrival order: HomeViewModel fetches its hero photo
+    // as soon as Settings is connected, alongside Timeline's fetch and AssetDetailViewModel's
+    // sibling lookup and EXIF enrichment.
     server.dispatcher =
       object : Dispatcher() {
         override fun dispatch(request: RecordedRequest): MockResponse =

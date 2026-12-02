@@ -145,8 +145,8 @@ class SettingsScreenTest {
 
     waitForText(string(R.string.settings_connect_failed))
     waitForText(string(R.string.error_unauthorized))
-    // The regression this guards: fields used to be wiped by the Connecting -> SignedOut(error)
-    // transition, forcing a full retype after every rejected attempt.
+    // The fields keep their text through the Connecting to SignedOut(error) transition, so a
+    // rejected attempt does not force a full retype.
     composeRule.onAllNodes(hasSetTextAction())[0].assertTextContains(serverUrl)
   }
 

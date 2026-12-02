@@ -155,9 +155,8 @@ dependencies {
   implementation(libs.okhttp)
 
   // The Immich REST client (ImmichApi, the DTOs, createImmichClients) lives in its own module so it
-  // can also be published standalone - see ../immich-api/build.gradle.kts. It moved with its
-  // package names untouched, so nothing here needed an import change; the kotlinx-serialization
-  // converter it uses is now only declared there.
+  // can also be published standalone, see ../immich-api/build.gradle.kts. The kotlinx-serialization
+  // converter it uses is declared there only.
   implementation(project(":immich-api"))
 
   implementation(libs.coil.compose)

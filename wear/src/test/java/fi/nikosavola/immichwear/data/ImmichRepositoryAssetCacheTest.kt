@@ -193,13 +193,10 @@ class ImmichRepositoryAssetCacheTest {
     assertEquals(ImmichResult.Failure(ImmichError.Http(404)), result)
   }
 
-  // A test for "a sign-out mid-fetch doesn't let that fetch's response overwrite the cache after
-  // clearCache() ran" was deliberately not added: reliably forcing that interleaving against
-  // Robolectric's coroutine test dispatcher (launch{} vs. MockWebServer's real request timing)
-  // proved too fragile to land without either changing production code purely for testability or
-  // accepting a slow, still-not-fully-deterministic real-time race in the test itself. The fix
-  // (ImmichRepository.cacheGeneration, captured before fetch() and re-checked before save()) is a
-  // standard compare-and-skip guard against exactly this race - see its kdoc.
+  // No test covers a sign-out mid-fetch writing its response into the cache after clearCache().
+  // Forcing that interleaving between Robolectric's coroutine test dispatcher and MockWebServer's
+  // real request timing is not reliable. ImmichRepository.cacheGeneration guards against it by
+  // being captured before fetch() and re-checked before save(), see its kdoc.
 
   @Test
   fun `signOut clears the cache`() = runTest {
