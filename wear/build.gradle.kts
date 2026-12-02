@@ -122,7 +122,10 @@ android {
   testOptions { unitTests { isIncludeAndroidResources = true } }
 }
 
-kotlin { jvmToolchain(21) }
+kotlin {
+  jvmToolchain(21)
+  compilerOptions { allWarningsAsErrors = true }
+}
 
 composeCompiler {
   stabilityConfigurationFiles.add(layout.projectDirectory.file("compose-stability.conf"))

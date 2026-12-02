@@ -72,7 +72,10 @@ android {
   testOptions { unitTests { isIncludeAndroidResources = true } }
 }
 
-kotlin { jvmToolchain(21) }
+kotlin {
+  jvmToolchain(21)
+  compilerOptions { allWarningsAsErrors = true }
+}
 
 dependencies {
   implementation(libs.kotlin.stdlib)

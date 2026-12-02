@@ -232,7 +232,7 @@ private fun BoxScope.ZoomableAssetPhoto(
   onPreviewLoaded: () -> Unit,
 ) {
   val coroutineScope = rememberCoroutineScope()
-  val transformableState = rememberTransformableState { zoomChange, panChange, _ ->
+  val transformableState = rememberTransformableState { _, zoomChange, panChange, _ ->
     val newZoom = (zoomState.floatValue * zoomChange).coerceIn(MIN_ZOOM, MAX_ZOOM)
     zoomState.floatValue = newZoom
     offsetState.value = if (newZoom <= MIN_ZOOM) Offset.Zero else offsetState.value + panChange

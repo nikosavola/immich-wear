@@ -32,6 +32,9 @@ fun toRgb565Bytes(bitmap: Bitmap): ByteArray {
   return buffer.array()
 }
 
+// The non-deprecated Image API binds the image to a ProtoLayoutScope instead of a resource id that
+// onTileResourcesRequest registers, which is a different resource flow from the one used here.
+@Suppress("DEPRECATION")
 fun photoLayout(context: Context, resourceId: String): LayoutElementBuilders.LayoutElement =
   LayoutElementBuilders.Box.Builder()
     .setWidth(DimensionBuilders.expand())

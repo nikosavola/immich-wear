@@ -2,7 +2,7 @@ package fi.nikosavola.immichwear.ui.albums
 
 import android.content.Context
 import androidx.annotation.StringRes
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
