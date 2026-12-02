@@ -9,9 +9,14 @@ permissions: {}
 jobs:
   build:
     name: Build and analyze
+    # A fork PR gets no OIDC token, so the auth step could not run there.
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      id-token: write
     steps:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -38,9 +43,9 @@ jobs:
           path: ~/.sonar/cache
           key: ${{ runner.os }}-sonar
           restore-keys: ${{ runner.os }}-sonar
+      # Trades the job's OIDC token for a short-lived SonarQube token, exported as SONAR_TOKEN.
+      - uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2
       - name: Build and analyze
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         # No plain `build` task exists at the root of this Android project (unlike the SonarQube
         # docs' generic example), so build each module and run its tests explicitly before analysis.
         # Every module listed in build.gradle.kts's sonar.coverage.jacoco.xmlReportPaths needs its
