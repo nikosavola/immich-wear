@@ -109,8 +109,8 @@ doesn't move `fi.nikosavola.immichwear` any closer to being published on Play.
    git push origin v1.0.0
    ```
 
-6. `release.yml` runs: builds both signed APKs and creates a GitHub Release for the tag with both
-   attached. `publish.yml` runs alongside it and publishes `fi.nikosavola:immich-api` to this repo's
+6. `release.yml` runs: builds both signed APKs and both Play bundles, checks they all share one
+   certificate, and creates a GitHub Release for the tag with them attached. `publish.yml` runs alongside it and publishes `fi.nikosavola:immich-api` to this repo's
    GitHub Packages registry, versioned by the tag. GitHub Packages won't let an existing version be
    overwritten, so a half-failed publish leaves that version in place needing a manual delete from
    the package page before the same tag can be retried (`workflow_dispatch` re-runs publish.yml
@@ -118,13 +118,13 @@ doesn't move `fi.nikosavola.immichwear` any closer to being published on Play.
 
 ## 6. Scope this pipeline does not cover
 
-- **Play Store publishing**: not wired up here. `playstore` is a separate flavor with its own
-  distribution path (Play Console review) - it isn't built by `release.yml`.
+- **Play Store upload**: `release.yml` builds the Play bundles but does not upload them. Download
+  `wear-playstore-release.aab` and `mobile-release.aab` from the GitHub Release and upload both to
+  the same Play release by hand. See [PLAY_STORE.md](PLAY_STORE.md) for the listing and review
+  steps.
 - **F-Droid distribution**: F-Droid builds and signs the `fdroid` flavor from source tags using
   its own infrastructure - the release.yml artifacts above are irrelevant to it. The fdroiddata
   metadata pins each `Builds:` entry to a tag commit and auto-updates via
   `UpdateCheckMode: Tags`, so a normal `vX.Y.Z` tag push is all a release needs. Until the
   fdroiddata merge request is merged, though, new versions must be added to that MR by hand
   (its CI runs `fdroid checkupdates`, which fails if `CurrentVersion` lags the newest tag).
-- **AAB / app bundle**: not built here, since GitHub Releases distributes a plain installable APK,
-  not a Play-specific bundle format.
