@@ -76,14 +76,10 @@ All of these are 24-bit PNGs with no alpha channel, as Play asks. The Wear ones 
 phone ones are 1080 x 1920 captures from the debug companion app on a Pixel emulator, with the
 status bar in demo mode and example values in the fields.
 
-Still to capture on a real watch, since the Wear OS emulator does not boot reliably here:
-
-- The Home screen. The copy in fastlane still shows the old "Immich" header from before the
-  rename, so it is left out of `design/play/wear-screenshots/`.
-- The tile, with a photo showing. Play recommends a tile screenshot. The same capture can replace
-  the launcher icon that `ImmichTileService` uses as its tile preview (WO-V10).
-
-Take them against a throwaway server with generated pictures, never a real library.
+The watch screenshots show generated pictures from a small local mock of the Immich API, never a
+real library. They were captured on the Wear OS 5 emulator (`wear5`, a large round watch),
+because the Wear OS 7 emulator image hangs at boot on this Mac. The tile screenshot is also the
+tile preview shipped in `wear/src/main/res/drawable-nodpi/tile_preview.png` (WO-V10).
 
 ### Full description
 
@@ -125,8 +121,7 @@ Immich and the Immich logo are trademarks of their respective owners. Immich Wea
 - Advertising ID: No.
 - In-app purchases: No.
 - App access: the app needs an Immich server and an API key, so reviewers need both. See Reviewer
-  demo server below. Put its address and API key in the App access form, and tell reviewers to
-  install the phone companion, send the details to the watch, then open the watch app.
+  demo server below for the text to put in the App access form.
 - Target audience: 13 and older. The app shows whatever is on the user's own server, and
   selecting children would put it under the Families policy for no benefit.
 - Data safety: the developer collects nothing and has no servers. The app does send requests to
@@ -148,28 +143,38 @@ Immich and the Immich logo are trademarks of their respective owners. Immich Wea
 
 ## Reviewer demo server
 
-Run a throwaway Immich instance that stays up for the whole review and for any later update
-review. It needs a Docker host and should not hold any real photos.
+Use the official Immich demo at <https://demo.immich.app>. Its login page publishes a demo user,
+and the demo is reset regularly, so reviewers create their own API key instead of being given
+one. Checked on 8 December 2026 against Immich 3.4.2: the demo login works, creating an API key
+with all permissions works, and every call the app makes (user, statistics, albums, memories,
+metadata search, thumbnails, asset details) answers as expected. Uploads are disabled on the demo,
+which does not matter here because the app only reads photos and favorites them.
 
-1. Install Immich with Docker Compose from the official install guide at
-   <https://docs.immich.app/install/docker-compose>. Put it behind HTTPS if you can, because
-   reviewers then see the same flow real users should use.
-2. Create the admin account and a normal user for reviewers.
-3. Make about a dozen generated pictures and upload them through the web UI. This needs no photo
-   licenses:
+Put this in the App access form, using the demo login shown on the demo's own login page:
 
-   ```bash
-   for i in $(seq 1 12); do
-     magick -seed "$((i * 37))" -size 1024x768 plasma:fractal -blur 0x3 "demo-$i.jpg"
-   done
-   ```
+```text
+The app needs an Immich server and an API key. Use the official Immich demo server.
+1. Open https://demo.immich.app in a browser and sign in with the demo user shown on the login
+   page ("Login as demo user").
+2. Go to Account Settings, API Keys, and create a new API key with all permissions. Copy it.
+3. On the phone, open Immich Wear (the companion app). Enter the server URL
+   https://demo.immich.app and the API key, then tap Send to watch.
+4. Open Immich Wear on the watch. Photos, albums and memories load from the demo.
+The demo is reset regularly, so create a fresh API key for each review.
+```
 
-4. Make two or three albums, favorite a few pictures, and check that the "on this day" memory
-   list is empty or harmless.
-5. In that user's account settings, create an API key with all permissions. The app reads
-   albums, memories and asset details and can favorite a photo, so a narrower key can break it.
-6. Before each submission, check that the address answers from outside your network and that the
-   key still works, by signing in from the companion app.
+The demo is someone else's server, so it can change or go away. If it stops working before a
+review, or Play asks for fixed credentials, run your own instead:
+
+1. Install Immich with Docker Compose from <https://docs.immich.app/install/docker-compose> and
+   put it behind HTTPS if you can.
+2. Create an admin and a reviewer user, upload about a dozen generated pictures (made with
+   `magick -seed N -size 1024x768 plasma:fractal -blur 0x3 demo-N.jpg`), add two or three
+   albums, and favorite a few pictures.
+3. Create an API key with all permissions for the reviewer user, and give its address and key in
+   the App access form instead of the steps above.
+4. Before each submission, check that the address answers from outside your network and that the
+   key still works.
 
 ## Review notes
 
@@ -178,8 +183,7 @@ review. It needs a Docker host and should not hold any real photos.
   flavor has no on-watch credential entry at all.
 - Watch and phone apps share one package name and one signing key (WO-G7).
 - The tile prompts for sign-in when signed out, and tapping it opens Settings (WO-V9).
-- The tile preview is currently the launcher icon. Replace it with a real tile screenshot
-  (WO-V10).
+- The tile preview is a real capture of the tile (WO-V10).
 - The title says "Unofficial" and the description says the app is not affiliated with the Immich
   project. The icon is original and does not use the Immich logo or its flower motif.
 
