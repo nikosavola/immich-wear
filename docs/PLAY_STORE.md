@@ -124,11 +124,9 @@ Immich and the Immich logo are trademarks of their respective owners. Immich Wea
 - Ads: No.
 - Advertising ID: No.
 - In-app purchases: No.
-- App access: the app needs an Immich server and an API key, so reviewers need both. Run a
-  throwaway Immich instance that stays up for the review, fill it with open-licensed photos, and
-  give reviewers its address and an API key in the App access form. Tell them to install the phone
-  companion, send the details to the watch, then open the watch app. An API key does not expire on
-  its own, but check it still works before each submission.
+- App access: the app needs an Immich server and an API key, so reviewers need both. See Reviewer
+  demo server below. Put its address and API key in the App access form, and tell reviewers to
+  install the phone companion, send the details to the watch, then open the watch app.
 - Target audience: 13 and older. The app shows whatever is on the user's own server, and
   selecting children would put it under the Families policy for no benefit.
 - Data safety: the developer collects nothing and has no servers. The app does send requests to
@@ -147,6 +145,31 @@ Immich and the Immich logo are trademarks of their respective owners. Immich Wea
 - Government app, financial features, health features, news app: No.
 - Data deletion: there are no accounts. Signing out clears what the watch stored, and the privacy
   policy says so.
+
+## Reviewer demo server
+
+Run a throwaway Immich instance that stays up for the whole review and for any later update
+review. It needs a Docker host and should not hold any real photos.
+
+1. Install Immich with Docker Compose from the official install guide at
+   <https://docs.immich.app/install/docker-compose>. Put it behind HTTPS if you can, because
+   reviewers then see the same flow real users should use.
+2. Create the admin account and a normal user for reviewers.
+3. Make about a dozen generated pictures and upload them through the web UI. This needs no photo
+   licenses:
+
+   ```bash
+   for i in $(seq 1 12); do
+     magick -seed "$((i * 37))" -size 1024x768 plasma:fractal -blur 0x3 "demo-$i.jpg"
+   done
+   ```
+
+4. Make two or three albums, favorite a few pictures, and check that the "on this day" memory
+   list is empty or harmless.
+5. In that user's account settings, create an API key with all permissions. The app reads
+   albums, memories and asset details and can favorite a photo, so a narrower key can break it.
+6. Before each submission, check that the address answers from outside your network and that the
+   key still works, by signing in from the companion app.
 
 ## Review notes
 
