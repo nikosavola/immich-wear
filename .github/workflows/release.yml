@@ -96,7 +96,9 @@ jobs:
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: ./gradlew :wear:assembleDirectRelease :mobile:assembleRelease --no-daemon
+        run: >-
+          ./gradlew :wear:assembleDirectRelease :mobile:assembleRelease
+          :wear:bundlePlaystoreRelease :mobile:bundleRelease --no-daemon
       # The build step only proves the signing config was *applied*, not that both APKs actually
       # ended up sharing one certificate - check the built artifacts directly, since that's the
       # actual invariant the Wear OS Data Layer routing depends on.
@@ -105,6 +107,8 @@ jobs:
           apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           wear_apk=$(find wear/build/outputs/apk/direct/release -name '*.apk')
           mobile_apk=$(find mobile/build/outputs/apk/release -name '*.apk')
+          wear_aab=$(find wear/build/outputs/bundle/playstoreRelease -name '*.aab')
+          mobile_aab=$(find mobile/build/outputs/bundle/release -name '*.aab')
           wear_cert=$("$apksigner" verify --print-certs "$wear_apk" | grep 'SHA-256 digest' | head -1)
           mobile_cert=$("$apksigner" verify --print-certs "$mobile_apk" | grep 'SHA-256 digest' | head -1)
           echo "wear:   $wear_cert"
@@ -113,12 +117,27 @@ jobs:
             echo "::error::wear and mobile release APKs are signed with different certificates - the phone-companion login won't work" >&2
             exit 1
           fi
+          # Play requires one key across both bundles of a listing, and a bundle signed with a
+          # different key than the APKs would mean the secrets changed mid-build.
+          cert_of_aab() { keytool -printcert -jarfile "$1" | sed -n 's/.*SHA256: //p' | head -1; }
+          wear_aab_cert=$(cert_of_aab "$wear_aab")
+          mobile_aab_cert=$(cert_of_aab "$mobile_aab")
+          apk_cert=$(echo "$wear_cert" | sed 's/.*: //' | tr -d ':' | tr '[:lower:]' '[:upper:]')
+          echo "wear aab:   $wear_aab_cert"
+          echo "mobile aab: $mobile_aab_cert"
+          for aab_cert in "$wear_aab_cert" "$mobile_aab_cert"; do
+            if [ "$(echo "$aab_cert" | tr -d ':' | tr '[:lower:]' '[:upper:]')" != "$apk_cert" ]; then
+              echo "::error::a Play bundle is not signed with the same certificate as the APKs" >&2
+              exit 1
+            fi
+          done
       - name: Rename R8 mapping files for release upload
         # Crash reports from these minified builds are only de-obfuscatable with the mapping that
         # produced them - keep it attached to the release itself, since it can't be regenerated
         # later once this run's workspace is gone.
         run: |
           cp wear/build/outputs/mapping/directRelease/mapping.txt wear-direct-release-mapping.txt
+          cp wear/build/outputs/mapping/playstoreRelease/mapping.txt wear-playstore-release-mapping.txt
           cp mobile/build/outputs/mapping/release/mapping.txt mobile-release-mapping.txt
       - name: Create GitHub Release
         # Deliberate choice over a `gh release` script step: multi-file glob asset upload is
@@ -133,5 +152,8 @@ jobs:
           files: |
             wear/build/outputs/apk/direct/release/*.apk
             mobile/build/outputs/apk/release/*.apk
+            wear/build/outputs/bundle/playstoreRelease/*.aab
+            mobile/build/outputs/bundle/release/*.aab
             wear-direct-release-mapping.txt
+            wear-playstore-release-mapping.txt
             mobile-release-mapping.txt
