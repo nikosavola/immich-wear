@@ -65,7 +65,7 @@ This app ships as two flavors with different sign-in flows:
   option if you're building from source for yourself.
 - **`playstore`** - the flavor intended for eventual Play Store distribution. Wear OS's Play
   Store guidelines discourage typing credentials on a watch, so this flavor hides that entry
-  entirely: install the **Immich Wear Login** companion app on your phone, sign in there, and it
+  entirely: install the **Immich Wear** companion app on your phone, sign in there, and it
   pushes the server URL and API key to the watch over the Wear OS Data Layer.
 
 Either way, sign-in happens exactly once - after that, the watch app works entirely on its own.

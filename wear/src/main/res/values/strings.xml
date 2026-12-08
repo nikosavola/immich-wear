@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Immich</string>
+    <string name="app_name">Immich Wear</string>
     <string name="loading">Loading&#8230;</string>
     <string name="retry_button">Retry</string>
     <string name="go_to_settings_button">Go to Settings</string>

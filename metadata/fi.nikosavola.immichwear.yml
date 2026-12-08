@@ -23,14 +23,14 @@ Liberapay: nikosavola
 
 # The manifest's android:label - kept in sync automatically by fdroid checkupdates, so it must
 # stay the literal label, not the listing name above.
-AutoName: Immich
+AutoName: Immich Wear
 
 # "Ignore" stops fdroid checkupdates from auto-fetching AutoName (and rewriting this file, which
 # its fdroiddata CI job treats as a failure): without it, fdroidserver walks the repo's modules
 # alphabetically and takes the first whose applicationId matches this appid - and :mobile shares
-# :wear's exact applicationId (the Wear OS Data Layer requires it), so "Immich Wear Login"
-# (the phone app's label) would win over "Immich". ClockifyWearOS dodged this with a .fdroid
-# applicationIdSuffix; this repo deliberately has no suffix (see wear/build.gradle.kts).
+# :wear's exact applicationId (the Wear OS Data Layer requires it), so the phone app's label
+# could win over the watch app's. ClockifyWearOS dodged this with a .fdroid applicationIdSuffix;
+# this repo deliberately has no suffix (see wear/build.gradle.kts).
 UpdateCheckName: Ignore
 
 RepoType: git

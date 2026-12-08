@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Immich Wear Login</string>
+    <string name="app_name">Immich Wear</string>
 
     <string name="login_title">Connect your watch</string>
     <string name="login_subtitle">Send your Immich server details straight to your watch - no typing on a tiny screen required.</string>
