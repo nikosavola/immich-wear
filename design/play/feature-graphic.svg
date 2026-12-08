@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 500" width="1024" height="500">
+  <rect width="1024" height="500" fill="#F4F2EE"/>
+  <g transform="translate(30,22) scale(4.4)">
+    <path d="M85.5,48 A3.5,3.5 0 0 1 89,51.5 V56.5 A3.5,3.5 0 0 1 85.5,60 H82 V48 Z" fill="#1F2226"/>
+    <path d="M24,54 A30,30 0 1 1 84,54 A30,30 0 1 1 24,54 Z" fill="none" stroke="#1F2226" stroke-width="5.5"/>
+    <path d="M64,37 A5,5 0 1 1 64,47 A5,5 0 1 1 64,37 Z" fill="#F5A524"/>
+    <path d="M35,68 L47,49 L58,68 Z" fill="#1FA2A6"/>
+    <path d="M46,68 L61,51 L73,68 Z" fill="#0F6E78"/>
+  </g>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="#1F2226">
+    <text x="470" y="236" font-size="74" font-weight="700">Immich Wear</text>
+    <text x="472" y="304" font-size="36" fill="#0F6E78">Your photos, on your wrist</text>
+    <text x="472" y="362" font-size="26" opacity="0.7">An unofficial Wear OS client for Immich</text>
+  </g>
+</svg>

@@ -68,13 +68,22 @@ larger and valid past 22 October 2033, which the key from `RELEASING.md` is.
 | Short description (80 characters max) | `Browse your self-hosted Immich photos from your wrist` |
 | Full description | see below |
 | App icon, 512 x 512 | `design/wearos-icon/play-store-icon-512.png` |
-| Feature graphic, 1024 x 500 | to make, original artwork only |
-| Wear screenshots | `fastlane/metadata/android/en-US/images/wearScreenshots/`, flattened, see below |
-| Phone screenshots | to capture from the companion, at least two |
+| Feature graphic, 1024 x 500 | `design/play/feature-graphic.png`, source in `design/play/feature-graphic.svg` |
+| Wear screenshots | `design/play/wear-screenshots/` |
+| Phone screenshots | `design/play/phone-screenshots/` |
 
-Play wants Wear screenshots square, as JPEG or 24-bit PNG with no alpha channel. The ones in
-fastlane are 480 x 480 RGBA PNGs, so export alpha-free copies for the upload. Add a tile screenshot
-too, since the app has a tile. Phone screenshots can be at most 2:1.
+All of these are 24-bit PNGs with no alpha channel, as Play asks. The Wear ones are square. The
+phone ones are 1080 x 1920 captures from the debug companion app on a Pixel emulator, with the
+status bar in demo mode and example values in the fields.
+
+Still to capture on a real watch, since the Wear OS emulator does not boot reliably here:
+
+- The Home screen. The copy in fastlane still shows the old "Immich" header from before the
+  rename, so it is left out of `design/play/wear-screenshots/`.
+- The tile, with a photo showing. Play recommends a tile screenshot. The same capture can replace
+  the launcher icon that `ImmichTileService` uses as its tile preview (WO-V10).
+
+Take them against a throwaway server with generated pictures, never a real library.
 
 ### Full description
 
