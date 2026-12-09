@@ -9,17 +9,17 @@ description says the build has no Google Play Services, which is not true of the
 
 ## Before creating the app
 
-- Ask the Immich maintainers whether they are fine with "Immich" in the title, and keep the answer.
-  Play's IP policy asks for written permission to use a third party's marks, and the Immich team
-  has already said the logo is trademarked. The icon is original artwork and must stay that way.
-- Build the signed bundles as described in [RELEASING.md](RELEASING.md).
+- The Immich maintainers were not asked about the name. Play's IP policy asks for permission to use
+  a third party's marks, and the Immich team has said the logo is trademarked, so the icon is
+  original artwork and must stay that way.
+- Build the signed bundles by pushing a version tag, as described in [RELEASING.md](RELEASING.md).
 - Register the package name for Android developer verification. The Play app signing key is the
   existing release key (see Signing key below), so the one fingerprint covers GitHub releases and
   Play. Play auto-registers keys it signs with, so check Play Console shows it and add it by hand
   if not.
-- Publish the privacy policy at <https://nikosavola.github.io/immich-wear/privacy.html> by turning
-  on GitHub Pages for the `docs/` folder on `main`.
-- Stand up the reviewer demo server described under App access below.
+- The privacy policy is published from `docs/` through GitHub Pages at
+  <https://nikosavola.github.io/immich-wear/privacy.html>.
+- Reviewers use the official Immich demo, described under Reviewer demo server below.
 
 ## Create the app and upload
 
@@ -30,8 +30,6 @@ description says the build has no Google Play Services, which is not true of the
 4. Create a release on the Internal testing track and upload both bundles. Opt in to Play App
    Signing with the existing release key, as described under Signing key below.
 5. Fill the store listing and app content from the sections below, then promote the release.
-6. If the dashboard asks for it, run a closed test with 12 testers for 14 days before applying for
-   production. That applies to personal accounts created after 13 November 2023.
 
 ## Signing key
 
