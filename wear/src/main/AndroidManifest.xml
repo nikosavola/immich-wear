@@ -46,7 +46,7 @@
             </intent-filter>
             <meta-data
                 android:name="androidx.wear.tiles.PREVIEW"
-                android:resource="@mipmap/ic_launcher" />
+                android:resource="@drawable/tile_preview" />
         </service>
 
         <!-- PhoneLoginListenerService (phone-companion login over the Wear OS Data Layer, which
