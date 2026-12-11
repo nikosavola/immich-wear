@@ -19,8 +19,9 @@ Modern `keytool` defaults to a PKCS12 keystore, which doesn't support separate s
 passwords - it silently reuses the store password for both, so there's only one password to keep
 track of, not two.
 
-**This is the actual key that ends up on end users' devices.** Unlike a Play Store "upload key",
-there is no Google-side reset process if it's lost or leaked: losing it permanently breaks the
+**This is the actual key that ends up on end users' devices for GitHub releases.** The Play Store
+build is re-signed by Google, and this key is only its upload key. For GitHub installs there is no
+Google-side reset process if it's lost or leaked: losing it permanently breaks the
 upgrade path for anyone who installed a prior release (they'd have to uninstall and reinstall
 under a new signature). Keep an offline backup of both the `.jks` file and its password somewhere
 durable - a password manager's file-attachment feature, an encrypted backup, etc. - not just on
