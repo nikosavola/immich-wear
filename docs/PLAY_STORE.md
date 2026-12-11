@@ -13,10 +13,10 @@ description says the build has no Google Play Services, which is not true of the
   a third party's marks, and the Immich team has said the logo is trademarked, so the icon is
   original artwork and must stay that way.
 - Build the signed bundles by pushing a version tag, as described in [RELEASING.md](RELEASING.md).
-- Register the package name for Android developer verification. The Play app signing key is the
-  existing release key (see Signing key below), so the one fingerprint covers GitHub releases and
-  Play. Play auto-registers keys it signs with, so check Play Console shows it and add it by hand
-  if not.
+- Register the package name for Android developer verification. Play signs the Play builds with
+  its own key (see Signing key below), so that key and the GitHub release key are two separate
+  fingerprints. Play auto-registers keys it signs with, so check Play Console shows it. The GitHub
+  release key is registered by hand, as described in [RELEASING.md](RELEASING.md).
 - The privacy policy is published from `docs/` through GitHub Pages at
   <https://nikosavola.github.io/immich-wear/privacy.html>.
 - Reviewers use the official Immich demo, described under Reviewer demo server below.
@@ -27,36 +27,23 @@ description says the build has no Google Play Services, which is not true of the
    States), type App, free. Accept the developer program policies and US export declarations.
 2. Set the package name `fi.nikosavola.immichwear`.
 3. Under Form factors, add Wear OS. Phone is already present.
-4. Create a release on the Internal testing track and upload both bundles. Opt in to Play App
-   Signing with the existing release key, as described under Signing key below.
+4. Create a release on the Internal testing track and upload both bundles. Accept Play App
+   Signing with the Google-managed key, as described under Signing key below.
 5. Fill the store listing and app content from the sections below, then promote the release.
 
 ## Signing key
 
-Play App Signing uses the existing release key, the one that signs the GitHub release APKs. That
-way a GitHub phone app still pairs with a Play watch app, because the Data Layer needs the same
-certificate on both sides.
+Google manages the app signing key. Accept Play App Signing when the first release is created and
+leave the default, a Google-generated key. The release key from [RELEASING.md](RELEASING.md), the
+one `release.yml` signs with, is only the upload key. Play checks the upload signature on each
+bundle and re-signs it with its own key. This is the same setup as the other Wear OS apps.
 
-1. On the first upload, choose to provide your own app signing key: Change app signing key, then
-   one of the Export and upload options for a Java keystore.
-2. Play Console shows the exact `pepk.jar` command and the encryption key to use. It looks like
-   this, run against `immich-wear-release.jks` and its alias from [RELEASING.md](RELEASING.md):
-
-   ```bash
-   java -jar pepk.jar --keystore=immich-wear-release.jks --alias=immich-wear-release \
-     --output=pepk-output.zip --include-cert --rsa-aes-encryption \
-     --encryption-key-path=encryption_public_key.pem
-   ```
-
-   Upload `pepk-output.zip` to Play Console. Use the command Play Console shows if it differs.
-3. Play also asks for an upload key. Reuse the release key here too, so the bundles from
-   `release.yml` upload without any extra signing step.
-
-The choice can be changed until a release goes to open testing or production. After that Play
-keeps its own copy of the key and the options are an annual key upgrade or an upload key reset.
-Reusing one key for both roles means there is no separate upload key to reset if it leaks, so keep
-the backup of `immich-wear-release.jks` and its password safe. The key must stay RSA 2048-bit or
-larger and valid past 22 October 2033, which the key from `RELEASING.md` is.
+- Nothing needs exporting. There is no `pepk.jar` step.
+- If the upload key is lost or leaked, Play Console can reset it. The app signing key stays safe.
+- Play builds and GitHub or F-Droid builds carry different signatures, so one cannot update the
+  other. Install both the phone and watch app from Play, or both from GitHub, never a mix, because
+  the Data Layer needs the same certificate on both sides.
+- The key choice is fixed once a release goes to an open track or production.
 
 ## Store listing
 
@@ -179,7 +166,7 @@ review, or Play asks for fixed credentials, run your own instead:
 - The watch app is a standalone app that asks the phone companion for sign-in only. Typing a
   username and password on the watch is what Wear OS quality rule WO-P6 forbids, and the Play
   flavor has no on-watch credential entry at all.
-- Watch and phone apps share one package name and one signing key (WO-G7).
+- Watch and phone apps share one package name, and Play signs both with the same key (WO-G7).
 - The tile prompts for sign-in when signed out, and tapping it opens Settings (WO-V9).
 - The tile preview is a real capture of the tile (WO-V10).
 - The title says "Unofficial" and the description says the app is not affiliated with the Immich
