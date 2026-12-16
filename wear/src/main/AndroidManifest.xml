@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-feature android:name="android.hardware.type.watch" />
 
@@ -19,10 +20,13 @@
         android:theme="@android:style/Theme.DeviceDefault"
         android:usesCleartextTraffic="true">
 
-        <!-- Required for the app to show up as a standalone Wear OS listing (not phone-tethered). -->
+        <!-- True for the flavors that can sign in on the watch, false for playstore, which needs
+             the phone companion. The value comes from manifestPlaceholders in
+             wear/build.gradle.kts, which lint cannot read. -->
         <meta-data
             android:name="com.google.android.wearable.standalone"
-            android:value="true" />
+            android:value="${wearableStandalone}"
+            tools:ignore="WearStandaloneAppFlag" />
 
         <activity
             android:name=".ui.MainActivity"

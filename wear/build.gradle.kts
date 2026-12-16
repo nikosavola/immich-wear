@@ -40,6 +40,7 @@ android {
     // gradle.properties); release.yml verifies that tie on every tag push.
     versionCode = 1006
     versionName = "0.1.5"
+    manifestPlaceholders["wearableStandalone"] = "true"
   }
 
   // "direct" keeps on-watch server URL/API key entry (Settings) for anyone building/sideloading
@@ -47,7 +48,8 @@ android {
   // mechanisms coexist). "playstore" strips on-watch entry via
   // BuildConfig.SUPPORTS_DIRECT_WATCH_LOGIN,
   // satisfying the Play Store Wear OS quality guideline against typing credentials on a watch -
-  // login there is companion-app-only. "fdroid" is "direct" minus the companion-app path: F-Droid's
+  // login there is companion-app-only, so that flavor also declares itself as not standalone.
+  // "fdroid" is "direct" minus the companion-app path: F-Droid's
   // scanner rejects any dependency on Google Play Services outright (see the sourceSets block and
   // src/googlePlayServices/ below), which the companion login needs. None of the three flavors gets
   // an applicationIdSuffix: whichever one ships must keep the exact applicationId the :mobile app
@@ -59,6 +61,7 @@ android {
     create("playstore") {
       dimension = "distribution"
       buildConfigField("boolean", "SUPPORTS_DIRECT_WATCH_LOGIN", "false")
+      manifestPlaceholders["wearableStandalone"] = "false"
     }
   }
   defaultConfig { buildConfigField("boolean", "SUPPORTS_DIRECT_WATCH_LOGIN", "true") }
