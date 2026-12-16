@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_not_connected">Sign in with the Immich Wear app on your paired phone to get started.</string>
+    <string name="settings_companion_app_required">Open the Immich Wear app on your paired phone and sign in there. Keep the watch and phone connected.</string>
+</resources>

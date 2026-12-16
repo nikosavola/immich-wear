@@ -138,7 +138,9 @@ which does not matter here because the app only reads photos and favorites them.
 Put this in the App access form, using the demo login shown on the demo's own login page:
 
 ```text
-The app needs an Immich server and an API key. Use the official Immich demo server.
+The app needs an Immich server and an API key. Use the official Immich demo server. The watch
+must be paired with a phone that has the Immich Wear companion app installed, because sign-in
+happens on the phone.
 1. Open https://demo.immich.app in a browser and sign in with the demo user shown on the login
    page ("Login as demo user").
 2. Go to Account Settings, API Keys, and create a new API key with all permissions. Copy it.
@@ -163,9 +165,13 @@ review, or Play asks for fixed credentials, run your own instead:
 
 ## Review notes
 
-- The watch app is a standalone app that asks the phone companion for sign-in only. Typing a
-  username and password on the watch is what Wear OS quality rule WO-P6 forbids, and the Play
-  flavor has no on-watch credential entry at all.
+- The Play watch app declares itself as not standalone, because it can only sign in through the
+  phone companion. Typing a username and password on the watch is what Wear OS quality rule WO-P6
+  forbids, and the Play flavor has no on-watch credential entry at all. The first rejection (0.1.5)
+  said a standalone app needed a companion that did not connect. A reviewer needs a watch paired
+  with a phone that has the companion installed, so say that in the App access notes.
+- The splash screen is the launcher icon at 48dp on black (WO-V15). The foreground layer alone is
+  dark grey and disappears on black, so the splash drawable wraps the whole launcher icon.
 - Watch and phone apps share one package name, and Play signs both with the same key (WO-G7).
 - The tile prompts for sign-in when signed out, and tapping it opens Settings (WO-V9).
 - The tile preview is a real capture of the tile (WO-V10).
