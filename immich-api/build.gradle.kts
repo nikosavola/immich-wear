@@ -40,11 +40,15 @@ dependencies {
   testImplementation(libs.okhttp.mockwebserver)
 }
 
+// GitHub Packages seems to leave the description empty when a .module file is uploaded too.
+// The POM carries the same dependencies and scopes.
+tasks.withType<GenerateModuleMetadata>().configureEach { enabled = false }
+
 publishing {
   publications {
     create<MavenPublication>("maven") {
-      // The jar plus Gradle module metadata. No sources/javadoc artifacts and no signing: GitHub
-      // Packages wants neither (Maven Central would want both).
+      // No sources/javadoc artifacts and no signing: GitHub Packages wants neither (Maven Central
+      // would want both).
       from(components["java"])
       artifactId = "immich-api"
       pom {
