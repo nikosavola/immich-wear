@@ -133,21 +133,18 @@ and the demo is reset regularly, so reviewers create their own API key instead o
 one. Checked on 8 December 2026 against Immich 3.4.2: the demo login works, creating an API key
 with all permissions works, and every call the app makes (user, statistics, albums, memories,
 metadata search, thumbnails, asset details) answers as expected. Uploads are disabled on the demo,
-which does not matter here because the app only reads photos and favorites them.
+which does not matter here because the app only reads photos and favorites them. The demo moved to
+Immich 4 since then. By its API description and source, every call the app makes is still there.
 
-Put this in the App access form, using the demo login shown on the demo's own login page:
+Put this in the App access form. The field takes at most 500 characters:
 
 ```text
-The app needs an Immich server and an API key. Use the official Immich demo server. The watch
-must be paired with a phone that has the Immich Wear companion app installed, because sign-in
-happens on the phone.
-1. Open https://demo.immich.app in a browser and sign in with the demo user shown on the login
-   page ("Login as demo user").
-2. Go to Account Settings, API Keys, and create a new API key with all permissions. Copy it.
-3. On the phone, open Immich Wear (the companion app). Enter the server URL
-   https://demo.immich.app and the API key, then tap Send to watch.
-4. Open Immich Wear on the watch. Photos, albums and memories load from the demo.
-The demo is reset regularly, so create a fresh API key for each review.
+Use a watch paired with a phone and install Immich Wear on both, because the watch signs in through the phone app.
+1) In a browser, open https://demo.immich.app and click Login as demo user.
+2) Account Settings, API Keys: create a key with all permissions and copy it.
+3) On the phone, open Immich Wear, enter https://demo.immich.app and the key, tap Send to watch.
+4) Open Immich Wear on the watch.
+The demo resets regularly, so create a new key for each review.
 ```
 
 The demo is someone else's server, so it can change or go away. If it stops working before a
@@ -167,9 +164,13 @@ review, or Play asks for fixed credentials, run your own instead:
 
 - The Play watch app declares itself as not standalone, because it can only sign in through the
   phone companion. Typing a username and password on the watch is what Wear OS quality rule WO-P6
-  forbids, and the Play flavor has no on-watch credential entry at all. The first rejection (0.1.5)
-  said a standalone app needed a companion that did not connect. A reviewer needs a watch paired
-  with a phone that has the companion installed, so say that in the App access notes.
+  forbids, and the Play flavor has no on-watch credential entry at all. A reviewer needs a watch
+  paired with a phone that has the companion installed, so say that in the App access notes.
+- 0.1.5 was rejected because the companion did not connect, and the reviewer was right. Up to 0.1.6
+  the release builds had neither the class of the sign-in service nor the capability that the phone
+  looks for, so no release could sign in from the phone. Debug builds are not shrunk, so try the
+  sign-in with release builds on a real phone and watch before a submission. `release.yml` checks
+  that both parts are in the files it publishes.
 - The splash screen is the launcher icon at 48dp on black (WO-V15). The foreground layer alone is
   dark grey and disappears on black, so the splash drawable wraps the whole launcher icon.
 - Watch and phone apps share one package name, and Play signs both with the same key (WO-G7).
