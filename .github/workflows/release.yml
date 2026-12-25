@@ -131,6 +131,24 @@ jobs:
               exit 1
             fi
           done
+      # Play Services finds these two by name, so a build without them still compiles and passes the
+      # unit tests, but the phone never finds the watch.
+      - name: Verify the phone sign-in is in the watch builds
+        run: |
+          shopt -s globstar
+          for f in wear/build/outputs/apk/direct/release/*.apk \
+            wear/build/outputs/bundle/playstoreRelease/*.aab; do
+            dir=$(mktemp -d)
+            unzip -q "$f" -d "$dir"
+            if ! grep -qa 'datalayer/PhoneLoginListenerService;' "$dir"/**/classes*.dex; then
+              echo "::error::$f has no PhoneLoginListenerService class" >&2
+              exit 1
+            fi
+            if ! grep -qa 'immich_wear_login' "$dir"/**/resources.*; then
+              echo "::error::$f does not advertise the immich_wear_login capability" >&2
+              exit 1
+            fi
+          done
       - name: Rename R8 mapping files for release upload
         # Crash reports from these minified builds are only de-obfuscatable with the mapping that
         # produced them - keep it attached to the release itself, since it can't be regenerated
