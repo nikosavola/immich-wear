@@ -46,6 +46,7 @@
 
     <string name="error_unauthorized">Invalid API key. Please connect again.</string>
     <string name="error_offline">Can\'t reach the server. Check the address and your connection.</string>
+    <string name="error_server_down">Your Immich server isn\'t answering.</string>
     <string name="error_http">Something went wrong (code %1$d).</string>
     <string name="error_parse">Unexpected response from the server.</string>
     <string name="error_invalid_server_url">Enter a valid server address, e.g. https://immich.example.com.</string>

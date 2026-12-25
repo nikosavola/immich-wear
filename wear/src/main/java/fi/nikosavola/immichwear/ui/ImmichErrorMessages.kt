@@ -7,13 +7,17 @@ import androidx.compose.ui.res.stringResource
 import fi.nikosavola.immichwear.R
 import fi.nikosavola.immichwear.data.ImmichError
 
+// What a reverse proxy answers while the Immich server behind it is down.
+private val GATEWAY_ERRORS = 502..504
+
 /** Maps a repository failure to the string resource shown in an error state. */
 @StringRes
 fun errorMessageRes(error: ImmichError): Int =
   when (error) {
     is ImmichError.Unauthorized -> R.string.error_unauthorized
     is ImmichError.Offline -> R.string.error_offline
-    is ImmichError.Http -> R.string.error_http
+    is ImmichError.Http ->
+      if (error.code in GATEWAY_ERRORS) R.string.error_server_down else R.string.error_http
     is ImmichError.ParseError -> R.string.error_parse
     is ImmichError.InvalidServerUrl -> R.string.error_invalid_server_url
     is ImmichError.NotConfigured -> R.string.error_not_configured
