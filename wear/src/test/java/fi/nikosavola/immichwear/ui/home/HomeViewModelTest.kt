@@ -2,9 +2,11 @@ package fi.nikosavola.immichwear.ui.home
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import fi.nikosavola.immichwear.data.FakeApiKeyCipher
+import fi.nikosavola.immichwear.data.FileAssetCache
 import fi.nikosavola.immichwear.data.ImmichRepository
 import fi.nikosavola.immichwear.data.SettingsStore
 import fi.nikosavola.immichwear.data.api.createImmichClients
+import java.time.LocalDateTime
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -46,6 +48,13 @@ class HomeViewModelTest {
   private val firstMemoriesArrived = CountDownLatch(1)
   private val memoriesArrived = CountDownLatch(2)
 
+  // Goes into the ids, for photos that the server gets later.
+  @Volatile private var newest = ""
+
+  @Volatile private var isDown = false
+
+  @Volatile private var now = LocalDateTime.of(2026, 1, 1, 12, 0)
+
   @Before
   fun setUp() {
     // The ViewModel's work resumes from OkHttp threads, so avoid a looper-bound Main here.
@@ -64,7 +73,8 @@ class HomeViewModelTest {
         apiKey = settingsStore.apiKeySupplier,
         serverBaseUrl = settingsStore.serverUrlSupplier,
       )
-    repository = ImmichRepository(clients.api, settingsStore)
+    repository =
+      ImmichRepository(clients.api, settingsStore, FileAssetCache(tempFolder.newFolder()))
   }
 
   @After
@@ -91,14 +101,17 @@ class HomeViewModelTest {
         override fun dispatch(request: RecordedRequest): MockResponse {
           val key = request.getHeader("x-api-key").orEmpty()
           return when {
+            isDown -> {
+              MockResponse().setResponseCode(502)
+            }
             request.path == "/api/search/metadata" -> {
-              MockResponse().setBody(heroBody("hero-$key"))
+              MockResponse().setBody(heroBody("hero-$key$newest"))
             }
             request.path?.startsWith("/api/memories") == true -> {
               firstMemoriesArrived.countDown()
               memoriesArrived.countDown()
               memoriesGate.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)
-              MockResponse().setBody(memoriesBody("memory-$key"))
+              MockResponse().setBody(memoriesBody("memory-$key$newest"))
             }
             else -> {
               MockResponse().setResponseCode(404)
@@ -121,14 +134,14 @@ class HomeViewModelTest {
 
     val state = withTimeout(TIMEOUT_MS) { viewModel.uiState.first { it.hasHero() } }
 
-    assertEquals("hero-k1", (state as HomeUiState.Connected).heroAssetId)
-    assertNull(state.memory)
+    assertEquals("hero-k1", (state as HomeUiState.Connected).hero?.id)
+    assertNull(state.memories)
     assertEquals(1, memoriesGate.count)
 
     memoriesGate.countDown()
     val full = withTimeout(TIMEOUT_MS) { viewModel.uiState.first { it.hasMemory() } }
-    assertEquals("hero-k1", (full as HomeUiState.Connected).heroAssetId)
-    assertEquals("memory-k1", full.memory?.assetId)
+    assertEquals("hero-k1", (full as HomeUiState.Connected).hero?.id)
+    assertEquals("memory-k1", full.memories?.assets?.first()?.id)
   }
 
   @Test
@@ -144,7 +157,7 @@ class HomeViewModelTest {
     // Second generation's memories request has arrived too, so the first one is truly in flight.
     assertTrue(memoriesArrived.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
     withTimeout(TIMEOUT_MS) {
-      viewModel.uiState.first { (it as? HomeUiState.Connected)?.heroAssetId == "hero-k2" }
+      viewModel.uiState.first { (it as? HomeUiState.Connected)?.hero?.id == "hero-k2" }
     }
 
     memoriesGate.countDown()
@@ -153,11 +166,61 @@ class HomeViewModelTest {
     Thread.sleep(SETTLE_MS)
 
     val state = viewModel.uiState.value as HomeUiState.Connected
-    assertEquals("hero-k2", state.heroAssetId)
-    assertEquals("memory-k2", state.memory?.assetId)
+    assertEquals("hero-k2", state.hero?.id)
+    assertEquals("memory-k2", state.memories?.assets?.first()?.id)
   }
 
-  private fun HomeUiState.hasHero() = (this as? HomeUiState.Connected)?.heroAssetId != null
+  @Test
+  fun `the next day Home gets a new latest photo and new memories`() = runBlocking {
+    serve()
+    memoriesGate.countDown()
+    connect("k1")
+    val viewModel = HomeViewModel(settingsStore, repository, ::now)
+    viewModel.await("hero-k1", "memory-k1")
 
-  private fun HomeUiState.hasMemory() = (this as? HomeUiState.Connected)?.memory != null
+    newest = "-2"
+    now = now.plusDays(1)
+    viewModel.onShown()
+
+    viewModel.await("hero-k1-2", "memory-k1-2")
+  }
+
+  @Test
+  fun `cards stay while the server is down and are refreshed once it is back`() = runBlocking {
+    serve()
+    memoriesGate.countDown()
+    connect("k1")
+    // What the server had when the list of all photos was opened last.
+    newest = "-old"
+    repository.timeline()
+    newest = ""
+    val viewModel = HomeViewModel(settingsStore, repository, ::now)
+    viewModel.await("hero-k1", "memory-k1")
+
+    isDown = true
+    now = now.plusDays(1)
+    viewModel.onShown()
+    Thread.sleep(SETTLE_MS)
+    viewModel.await("hero-k1", "memory-k1")
+
+    isDown = false
+    newest = "-2"
+    now = now.plusSeconds(1)
+    viewModel.onShown()
+    viewModel.await("hero-k1-2", "memory-k1-2")
+  }
+
+  private suspend fun HomeViewModel.await(hero: String, memory: String) {
+    withTimeout(TIMEOUT_MS) {
+      uiState.first {
+        it is HomeUiState.Connected &&
+          it.hero?.id == hero &&
+          it.memories?.assets?.first()?.id == memory
+      }
+    }
+  }
+
+  private fun HomeUiState.hasHero() = (this as? HomeUiState.Connected)?.hero != null
+
+  private fun HomeUiState.hasMemory() = (this as? HomeUiState.Connected)?.memories != null
 }

@@ -13,7 +13,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
-import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.CardDefaults
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
@@ -24,6 +24,9 @@ import androidx.wear.compose.material3.lazy.transformedHeight
 import fi.nikosavola.immichwear.R
 import fi.nikosavola.immichwear.data.api.dto.AlbumDto
 import fi.nikosavola.immichwear.ui.ErrorContent
+import fi.nikosavola.immichwear.ui.PhotoCard
+
+private val ALBUM_PICTURE_HEIGHT = 16.dp
 
 @Composable
 fun AlbumsScreen(
@@ -59,7 +62,10 @@ fun AlbumsScreen(
               AlbumRow(
                 album = album,
                 onClick = { onAlbumClick(album.id) },
-                modifier = Modifier.fillMaxWidth().transformedHeight(this, transformationSpec),
+                modifier =
+                  Modifier.fillMaxWidth()
+                    .transformedHeight(this, transformationSpec)
+                    .minimumVerticalContentPadding(CardDefaults.minimumVerticalListContentPadding),
                 transformation = SurfaceTransformation(transformationSpec),
               )
             }
@@ -88,17 +94,14 @@ private fun AlbumRow(
   modifier: Modifier = Modifier,
   transformation: SurfaceTransformation? = null,
 ) {
-  Button(
+  PhotoCard(
+    assetId = album.albumThumbnailAssetId,
+    title = album.albumName,
+    subtitle =
+      pluralStringResource(R.plurals.albums_asset_count, album.assetCount, album.assetCount),
     onClick = onClick,
+    pictureHeight = ALBUM_PICTURE_HEIGHT,
     modifier = modifier,
-    secondaryLabel = {
-      Text(
-        text =
-          pluralStringResource(R.plurals.albums_asset_count, album.assetCount, album.assetCount)
-      )
-    },
     transformation = transformation,
-  ) {
-    Text(text = album.albumName)
-  }
+  )
 }

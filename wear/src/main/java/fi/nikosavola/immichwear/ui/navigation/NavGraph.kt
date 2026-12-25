@@ -26,7 +26,9 @@ import fi.nikosavola.immichwear.ui.albums.AlbumsViewModel
 import fi.nikosavola.immichwear.ui.detail.AssetDetailScreen
 import fi.nikosavola.immichwear.ui.detail.AssetDetailViewModel
 import fi.nikosavola.immichwear.ui.favorites.FavoritesScreen
+import fi.nikosavola.immichwear.ui.home.HomeActions
 import fi.nikosavola.immichwear.ui.home.HomeScreen
+import fi.nikosavola.immichwear.ui.home.HomeUiState
 import fi.nikosavola.immichwear.ui.home.HomeViewModel
 import fi.nikosavola.immichwear.ui.settings.SettingsScreen
 import fi.nikosavola.immichwear.ui.settings.SettingsViewModel
@@ -84,6 +86,9 @@ private class ShownPhotos {
   var list: TimelineUiState.Loaded? = null
 }
 
+private val HomeViewModel.connected: HomeUiState.Connected?
+  get() = uiState.value as? HomeUiState.Connected
+
 private val PagedAssetsViewModel.loaded: TimelineUiState.Loaded?
   get() = uiState.value as? TimelineUiState.Loaded
 
@@ -101,17 +106,29 @@ private fun HomeDestination(
   val viewModel = immichViewModel {
     HomeViewModel(appContainer.settingsStore, appContainer.repository)
   }
-  HomeScreen(
-    viewModel = viewModel,
-    onNavigateToTimeline = { navController.navigate(ImmichRoutes.TIMELINE) },
-    onNavigateToAlbums = { navController.navigate(ImmichRoutes.ALBUMS) },
-    onNavigateToFavorites = { navController.navigate(ImmichRoutes.FAVORITES) },
-    onNavigateToSettings = { navController.navigate(ImmichRoutes.SETTINGS) },
-    onMemoryClick = { assetId ->
-      shownPhotos.list = null
-      navController.navigate(ImmichRoutes.assetDetailFromMemory(assetId))
-    },
-  )
+  val actions =
+    remember(viewModel, navController) {
+      HomeActions(
+        onLatestPhoto = {
+          viewModel.connected?.hero?.let { hero ->
+            // Opens on the photo already shown, and the first page of the library follows it.
+            shownPhotos.list = TimelineUiState.Loaded(items = listOf(hero), nextPage = 1)
+            navController.navigate(ImmichRoutes.assetDetailFromTimeline(hero.id))
+          }
+        },
+        onMemories = {
+          viewModel.connected?.memories?.assets?.let { assets ->
+            shownPhotos.list = TimelineUiState.Loaded(items = assets, nextPage = null)
+            navController.navigate(ImmichRoutes.assetDetailFromMemory(assets.first().id))
+          }
+        },
+        onAllPhotos = { navController.navigate(ImmichRoutes.TIMELINE) },
+        onAlbums = { navController.navigate(ImmichRoutes.ALBUMS) },
+        onFavorites = { navController.navigate(ImmichRoutes.FAVORITES) },
+        onSettings = { navController.navigate(ImmichRoutes.SETTINGS) },
+      )
+    }
+  HomeScreen(viewModel = viewModel, actions = actions)
 }
 
 @Composable
