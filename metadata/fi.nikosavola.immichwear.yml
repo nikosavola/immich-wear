@@ -1,9 +1,8 @@
 # F-Droid build recipe for :wear's GMS-free "fdroid" flavor (see wear/build.gradle.kts).
 #
-# This is a CI-testing copy, not the literal content for the fdroiddata merge request:
-# `commit` is a placeholder .github/workflows/fdroid.yml substitutes with the commit under test,
-# and the version fields track this repo's current unreleased state rather than a real tagged
-# release. Update both once a real release tag exists and this is actually submitted upstream.
+# This is a CI-testing copy, the live one is in fdroiddata and F-Droid's bot adds each release there.
+# `commit` is a placeholder .github/workflows/fdroid.yml substitutes with the commit under test, and
+# the version fields track wear/build.gradle.kts.
 Categories:
   - Gallery
   - Multimedia

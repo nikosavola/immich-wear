@@ -1,0 +1,46 @@
+name: Google Play
+# Promotes a release from internal testing to production on Google Play when its draft GitHub Release
+# is published. Run by hand, it only prints what is on each track, which also checks the access
+# described in docs/RELEASING.md.
+on:
+  release:
+    types:
+      - published
+  workflow_dispatch:
+concurrency:
+  # Play keeps one open edit per account, and a second one would discard the first.
+  group: google-play
+  cancel-in-progress: false
+permissions: {}
+jobs:
+  play:
+    name: ${{ github.event_name == 'release' && 'Promote to production' || 'Show the tracks' }}
+    if: vars.PLAY_SERVICE_ACCOUNT != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write # to sign in to Google Cloud
+    steps:
+      - name: Resolve the version
+        id: version
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+      - name: Promote both bundles
+        if: github.event_name == 'release'
+        uses: nikosavola/Wear-for-AnkiDroid/.github/actions/play-publish@a734c301edbbf2252f8a2915cfe9d9de3aaf2b1c # main
+        with:
+          package-name: fi.nikosavola.immichwear
+          version: ${{ steps.version.outputs.version }}
+          promote: |
+            internal=production
+            wear:internal=wear:production
+          workload-identity-provider: ${{ vars.PLAY_IDENTITY_PROVIDER }}
+          service-account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+          hold-for-review: ${{ vars.PLAY_HOLD_FOR_REVIEW == 'true' }}
+      - name: Show the tracks
+        if: github.event_name != 'release'
+        uses: nikosavola/Wear-for-AnkiDroid/.github/actions/play-publish@a734c301edbbf2252f8a2915cfe9d9de3aaf2b1c # main
+        with:
+          package-name: fi.nikosavola.immichwear
+          workload-identity-provider: ${{ vars.PLAY_IDENTITY_PROVIDER }}
+          service-account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+          dry-run: true

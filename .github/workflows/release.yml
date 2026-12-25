@@ -1,40 +1,49 @@
 name: Release
-# Builds signed release APKs (wear's direct flavor, and mobile) and attaches them to a GitHub
-# Release when a version tag is pushed. See docs/RELEASING.md for the one-time keystore/secrets
-# setup this depends on.
+# Builds a release candidate from main: signed bundles in Google Play's internal testing, and a draft
+# GitHub Release with the APKs. Publishing the draft creates the tag, which F-Droid builds from, and
+# takes the same bundles to production on Play, see google-play.yml. See docs/RELEASING.md for the
+# one-time keystore/secrets setup this depends on.
 on:
-  push:
-    tags:
-      - 'v*'
+  workflow_dispatch:
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}
   # Never cancel mid-release: a cancelled run can leave a partial GitHub Release behind.
   cancel-in-progress: false
 permissions: {}
 jobs:
   build:
     name: Build Signed Release APKs
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
-      contents: write # to create the GitHub Release and upload assets
+      contents: write # to create the draft release and upload assets
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      # Catches "tagged a release without bumping versionName" before spending any build time on
-      # it - both files hardcode this independently (see docs/RELEASING.md section 5), so nothing
-      # else enforces they match the tag.
-      - name: Verify versionName matches the pushed tag
+      # Both files hardcode versionName independently (see docs/RELEASING.md section 5), so nothing
+      # else enforces that they match.
+      - name: Resolve the version
+        id: version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          expected="${GITHUB_REF_NAME#v}"
-          for f in wear/build.gradle.kts mobile/build.gradle.kts; do
-            if ! grep -q "versionName = \"$expected\"" "$f"; then
-              echo "::error::$f's versionName doesn't match tag $GITHUB_REF_NAME (expected \"$expected\") - bump it before tagging, see docs/RELEASING.md" >&2
-              exit 1
-            fi
-          done
+          set -euo pipefail
+          name_in() { sed -n 's/^ *versionName = "\(.*\)"$/\1/p' "$1"; }
+          version="$(name_in wear/build.gradle.kts)"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || "$version" != "$(name_in mobile/build.gradle.kts)" ]]; then
+            echo "::error::wear and mobile need the same X.Y.Z versionName, see docs/RELEASING.md" >&2
+            exit 1
+          fi
+          if [[ "$(gh release view "v$version" --json isDraft --jq .isDraft 2>/dev/null)" == false ]]; then
+            echo "::error::$version is already released, bump the version first" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       # :wear's versionCode is a literal pinned at releaseNumber + 1000 (see
       # wear/build.gradle.kts) rather than derived like :mobile's, so nothing in the Gradle
       # config enforces the tie - catch a drifted pair here, before any build time is spent.
@@ -46,6 +55,14 @@ jobs:
             echo "::error::wear/build.gradle.kts has versionCode = $wear_code but releaseNumber = $release_number (expected $((release_number + 1000))) - keep them tied, see docs/RELEASING.md" >&2
             exit 1
           fi
+          # What's new on Play, which refuses longer ones, and on F-Droid.
+          for code in "$release_number" "$wear_code"; do
+            notes="fastlane/metadata/android/en-US/changelogs/$code.txt"
+            if [[ ! -s "$notes" || "$(wc -m <"$notes")" -gt 500 ]]; then
+              echo "::error::$notes must exist and have at most 500 characters" >&2
+              exit 1
+            fi
+          done
       # wear/build.gradle.kts and mobile/build.gradle.kts silently fall back to debug signing
       # when RELEASE_STORE_FILE isn't set - deliberate for local dev, but here it would mean this
       # workflow "succeeds" while quietly publishing a debug-signed APK as a real GitHub Release.
@@ -149,29 +166,67 @@ jobs:
               exit 1
             fi
           done
-      - name: Rename R8 mapping files for release upload
+      - name: Stage the release files
         # Crash reports from these minified builds are only de-obfuscatable with the mapping that
-        # produced them - keep it attached to the release itself, since it can't be regenerated
-        # later once this run's workspace is gone.
+        # produced them, so it stays attached to the release.
         run: |
-          cp wear/build/outputs/mapping/directRelease/mapping.txt wear-direct-release-mapping.txt
-          cp wear/build/outputs/mapping/playstoreRelease/mapping.txt wear-playstore-release-mapping.txt
-          cp mobile/build/outputs/mapping/release/mapping.txt mobile-release-mapping.txt
-      - name: Create GitHub Release
-        # Deliberate choice over a `gh release` script step: multi-file glob asset upload is
-        # worth the well-known action here.
-        uses: softprops/action-gh-release@3d0d9888cb7fd7b750713d6e236d1fcb99157228 # v3.0.2 # zizmor: ignore[superfluous-actions]
+          set -euo pipefail
+          mkdir -p dist
+          cp wear/build/outputs/apk/direct/release/*.apk mobile/build/outputs/apk/release/*.apk \
+            wear/build/outputs/bundle/playstoreRelease/*.aab mobile/build/outputs/bundle/release/*.aab dist/
+          cp wear/build/outputs/mapping/directRelease/mapping.txt dist/wear-direct-release-mapping.txt
+          cp wear/build/outputs/mapping/playstoreRelease/mapping.txt dist/wear-playstore-release-mapping.txt
+          cp mobile/build/outputs/mapping/release/mapping.txt dist/mobile-release-mapping.txt
+      - name: Keep the bundles for Google Play
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          # Without this, a glob that matches nothing (e.g. AGP changes its output layout) still
-          # exits 0 and publishes an empty-looking release instead of failing the job.
-          fail_on_unmatched_files: true
-          # v*-rc1/-beta1/etc shouldn't become the /releases/latest page points at.
-          prerelease: ${{ contains(github.ref_name, '-') }}
-          files: |
-            wear/build/outputs/apk/direct/release/*.apk
-            mobile/build/outputs/apk/release/*.apk
-            wear/build/outputs/bundle/playstoreRelease/*.aab
-            mobile/build/outputs/bundle/release/*.aab
-            wear-direct-release-mapping.txt
-            wear-playstore-release-mapping.txt
-            mobile-release-mapping.txt
+          name: bundles
+          path: dist/*.aab
+          if-no-files-found: error
+      - name: Draft the GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: v${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          # An earlier candidate of this version.
+          if [[ "$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)" == true ]]; then
+            gh release delete "$TAG" --yes
+          fi
+          code="$(sed -n 's/^ *versionCode = \([0-9]*\)$/\1/p' wear/build.gradle.kts)"
+          gh release create "$TAG" dist/* --draft --target "$GITHUB_SHA" --title "$TAG" \
+            --notes-file "fastlane/metadata/android/en-US/changelogs/$code.txt" --generate-notes
+  play:
+    name: Upload to Google Play internal testing
+    needs: build
+    if: vars.PLAY_SERVICE_ACCOUNT != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      # Play keeps one open edit per account, and a second one would discard the first.
+      group: google-play
+      cancel-in-progress: false
+    permissions:
+      contents: read # to check out the release notes
+      id-token: write # to sign in to Google Cloud
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Download the bundles
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bundles
+          path: dist
+      - name: Upload both bundles
+        uses: nikosavola/Wear-for-AnkiDroid/.github/actions/play-publish@a734c301edbbf2252f8a2915cfe9d9de3aaf2b1c # main
+        with:
+          package-name: fi.nikosavola.immichwear
+          version: ${{ needs.build.outputs.version }}
+          upload: |
+            internal=dist/mobile-release.aab
+            wear:internal=dist/wear-playstore-release.aab
+          workload-identity-provider: ${{ vars.PLAY_IDENTITY_PROVIDER }}
+          service-account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+          hold-for-review: ${{ vars.PLAY_HOLD_FOR_REVIEW == 'true' }}
