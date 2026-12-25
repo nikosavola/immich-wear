@@ -34,7 +34,7 @@ android {
     // See gradle.properties - kept distinct from :wear's versionCode via that module's +1000
     // offset.
     versionCode = property("releaseNumber").toString().toInt()
-    versionName = "0.1.6"
+    versionName = "0.1.7"
   }
 
   signingConfigs {
