@@ -38,6 +38,15 @@ clean:
 test flavor='direct':
     {{ gradle }} :wear:test{{ capitalize(flavor) }}DebugUnitTest
 
+# Check every screen and what each watch task costs in taps, and save frames to look at
+[group('test')]
+sweep:
+    # A frame left by a screen that is gone would be mistaken for a current one.
+    rm -rf wear/build/screen-sweep wear/build/journeys
+    {{ gradle }} :wear:testDirectDebugUnitTest --tests '*WatchTasksTest'
+    @echo "Task, taps, swipes:" && sort -u wear/build/journeys/*/costs.csv
+    @echo "Frames: wear/build/screen-sweep/, storyboards: wear/build/journeys/"
+
 # Full local gate: lint, build (all flavors) and test, matching CI's verify + test jobs combined
 [group('test')]
 verify:
