@@ -118,10 +118,7 @@ class HomeScreenTest {
     }
   }
 
-  private fun connect() = runBlocking {
-    settingsStore.setServerUrl(server.url("/").toString())
-    settingsStore.setApiKey("key")
-  }
+  private fun connect() = runBlocking { settingsStore.save(server.url("/").toString(), "key") }
 
   private fun showHome() {
     val viewModel = HomeViewModel(settingsStore, repository)

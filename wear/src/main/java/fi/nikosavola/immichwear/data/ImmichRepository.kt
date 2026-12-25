@@ -46,6 +46,8 @@ data class TimelinePage(val items: List<AssetDto>, val nextPage: Int?)
  * Defaults to an already-completed value for callers (mainly tests) that don't need to prime
  * anything.
  *
+ * [onAccountGone] runs once the account is signed out or replaced, to drop its photos elsewhere.
+ *
  * [assetCache] backs [timeline] and [favorites] with a disk-based offline fallback for their first
  * page only - see [cachedFirstPage]. Defaults to [NoOpAssetCache] for callers that don't need one.
  */
@@ -54,6 +56,7 @@ class ImmichRepository(
   private val settingsStore: SettingsStore,
   private val assetCache: AssetCache = NoOpAssetCache,
   private val settingsPrimed: Deferred<Settings> = CompletableDeferred(Settings()),
+  private val onAccountGone: suspend () -> Unit = {},
 ) {
   // Bumped by clearCache() (sign-out, connecting to a - possibly different - server) so a fetch
   // already in flight for the previous account can't write its response into the cache after
@@ -76,23 +79,26 @@ class ImmichRepository(
    * persisting anything, so a rejected or offline attempt never touches [settingsStore].
    */
   suspend fun connect(serverUrlInput: String, apiKey: String): ImmichResult<UserDto> {
-    val normalizedUrl =
-      normalizeServerUrl(serverUrlInput)
-        ?: return ImmichResult.Failure(ImmichError.InvalidServerUrl)
-    // A phone-clipboard paste routinely carries a trailing newline, which OkHttp rejects as an
-    // invalid header value - surfacing as a confusing "offline" error for what is really a
-    // whitespace problem.
+    val normalizedUrl = normalizeServerUrl(serverUrlInput)
+    // A phone-clipboard paste routinely carries a trailing newline.
     val trimmedApiKey = apiKey.trim()
+    return when {
+      normalizedUrl == null -> ImmichResult.Failure(ImmichError.InvalidServerUrl)
+      // OkHttp throws on its own thread for a header with any other character, which kills the app.
+      trimmedApiKey.any { it !in '!'..'~' } -> ImmichResult.Failure(ImmichError.Unauthorized)
+      else -> connectTo(normalizedUrl, trimmedApiKey)
+    }
+  }
 
-    val probe = createImmichClients(apiKey = { trimmedApiKey }, serverBaseUrl = { normalizedUrl })
+  private suspend fun connectTo(serverUrl: String, apiKey: String): ImmichResult<UserDto> {
+    val probe = createImmichClients(apiKey = { apiKey }, serverBaseUrl = { serverUrl })
     val userResult = runCatchingImmich { probe.api.getCurrentUser() }
     if (userResult is ImmichResult.Success) {
       // A different account's cached photos must never surface as this account's offline
       // fallback, even briefly before the first real fetch completes.
       clearCache()
-      settingsStore.setServerUrl(normalizedUrl)
-      settingsStore.setApiKey(trimmedApiKey)
-      settingsStore.setEmail(userResult.value.email)
+      settingsStore.save(serverUrl, apiKey, userResult.value.email)
+      onAccountGone()
     }
     return userResult
   }
@@ -100,6 +106,7 @@ class ImmichRepository(
   suspend fun signOut() {
     clearCache()
     settingsStore.clear()
+    onAccountGone()
   }
 
   private suspend fun clearCache() {

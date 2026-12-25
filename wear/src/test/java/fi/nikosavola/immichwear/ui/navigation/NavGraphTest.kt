@@ -81,10 +81,7 @@ class NavGraphTest {
       }
     server.start()
     val container = appContainer()
-    runBlocking {
-      container.settingsStore.setServerUrl(server.url("/").toString())
-      container.settingsStore.setApiKey("test-api-key")
-    }
+    runBlocking { container.settingsStore.save(server.url("/").toString(), "test-api-key") }
     lateinit var navController: NavHostController
     val process = StateRestorationTester(composeRule)
     process.setContent {

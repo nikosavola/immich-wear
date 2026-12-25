@@ -35,9 +35,7 @@ class SettingsStoreTest {
 
   @Test
   fun `all fields round-trip through settings`() = runTest {
-    store.setServerUrl("https://immich.example.com/")
-    store.setApiKey("key-1")
-    store.setEmail("user@example.com")
+    store.save("https://immich.example.com/", "key-1", "user@example.com")
 
     val settings = store.currentSettings()
 
@@ -57,9 +55,7 @@ class SettingsStoreTest {
 
   @Test
   fun `clear resets every field`() = runTest {
-    store.setServerUrl("https://immich.example.com/")
-    store.setApiKey("key-1")
-    store.setEmail("user@example.com")
+    store.save("https://immich.example.com/", "key-1", "user@example.com")
 
     store.clear()
 
@@ -70,22 +66,13 @@ class SettingsStoreTest {
   }
 
   @Test
-  fun `setApiKey with null removes the stored key`() = runTest {
-    store.setApiKey("key-1")
-    store.setApiKey(null)
-
-    assertNull(store.currentSettings().apiKey)
-  }
-
-  @Test
   fun `apiKeySupplier and serverUrlSupplier reflect latest values synchronously`() = runTest {
     assertNull(store.apiKeySupplier())
     assertNull(store.serverUrlSupplier())
 
-    store.setApiKey("key-1")
-    store.setServerUrl("https://immich.example.com/")
+    store.save("https://immich.example.com/", "key-1")
 
-    // No `.first()`/collection on `settings` happened here: the setters alone must keep the
+    // No `.first()`/collection on `settings` happened here: the write alone must keep the
     // synchronous suppliers current, since that is the whole point of the cache bridge.
     assertEquals("key-1", store.apiKeySupplier())
     assertEquals("https://immich.example.com/", store.serverUrlSupplier())
@@ -93,7 +80,7 @@ class SettingsStoreTest {
 
   @Test
   fun `api key is passed through apiKeyCipher before it reaches the DataStore`() = runTest {
-    store.setApiKey("secret-key")
+    store.save("https://immich.example.com/", "secret-key")
 
     val raw = dataStore.data.first()[stringPreferencesKey("api_key")]
 
@@ -103,7 +90,7 @@ class SettingsStoreTest {
 
   @Test
   fun `server url is stored in plaintext, not through apiKeyCipher`() = runTest {
-    store.setServerUrl("https://immich.example.com/")
+    store.save("https://immich.example.com/", "key-1")
 
     val raw = dataStore.data.first()[stringPreferencesKey("server_url")]
 
@@ -121,8 +108,7 @@ class SettingsStoreTest {
         produceFile = { tempFolder.newFile("restart.preferences_pb") }
       )
     SettingsStore(dataStore, FakeApiKeyCipher()).apply {
-      setApiKey("saved-key")
-      setServerUrl("https://immich.example.com/")
+      save("https://immich.example.com/", "saved-key")
     }
 
     val restarted = SettingsStore(dataStore, FakeApiKeyCipher())
@@ -138,7 +124,7 @@ class SettingsStoreTest {
   fun `unchanged api key is decrypted once across repeated reads`() = runTest {
     val cipher = FakeApiKeyCipher()
     val store = SettingsStore(dataStore, cipher)
-    store.setApiKey("key-1")
+    store.save("https://immich.example.com/", "key-1")
 
     repeat(5) { assertEquals("key-1", store.currentSettings().apiKey) }
 
@@ -149,10 +135,10 @@ class SettingsStoreTest {
   fun `changing the api key decrypts the new value`() = runTest {
     val cipher = FakeApiKeyCipher()
     val store = SettingsStore(dataStore, cipher)
-    store.setApiKey("key-1")
+    store.save("https://immich.example.com/", "key-1")
     assertEquals("key-1", store.currentSettings().apiKey)
 
-    store.setApiKey("key-2")
+    store.save("https://immich.example.com/", "key-2")
 
     assertEquals("key-2", store.currentSettings().apiKey)
     assertEquals("key-2", store.currentSettings().apiKey)
@@ -163,12 +149,12 @@ class SettingsStoreTest {
   fun `clear drops the memoized key and a later key is decrypted`() = runTest {
     val cipher = FakeApiKeyCipher()
     val store = SettingsStore(dataStore, cipher)
-    store.setApiKey("key-1")
+    store.save("https://immich.example.com/", "key-1")
     assertEquals("key-1", store.currentSettings().apiKey)
 
     store.clear()
     assertNull(store.currentSettings().apiKey)
-    store.setApiKey("key-1")
+    store.save("https://immich.example.com/", "key-1")
 
     assertEquals("key-1", store.currentSettings().apiKey)
     assertEquals(2, cipher.decryptCalls)

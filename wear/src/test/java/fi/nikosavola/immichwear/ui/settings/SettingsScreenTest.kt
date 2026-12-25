@@ -153,11 +153,7 @@ class SettingsScreenTest {
 
   @Test
   fun `signing out requires a confirmation before it takes effect`() {
-    runBlocking {
-      settingsStore.setServerUrl(server.url("/").toString())
-      settingsStore.setApiKey(API_KEY)
-      settingsStore.setEmail(EMAIL)
-    }
+    runBlocking { settingsStore.save(server.url("/").toString(), API_KEY, EMAIL) }
     val viewModel = SettingsViewModel(repository, settingsStore)
     composeRule.setContent { SettingsScreen(viewModel = viewModel) }
     waitForText(string(R.string.settings_signed_in))
@@ -180,11 +176,7 @@ class SettingsScreenTest {
 
     // Simulates PhoneLoginListenerService calling repository.connect() while Settings is open -
     // not this screen's own Connect button, which already has its own coverage above.
-    runBlocking {
-      settingsStore.setServerUrl(server.url("/").toString())
-      settingsStore.setApiKey(API_KEY)
-      settingsStore.setEmail(EMAIL)
-    }
+    runBlocking { settingsStore.save(server.url("/").toString(), API_KEY, EMAIL) }
 
     waitForText(string(R.string.settings_signed_in))
   }
@@ -212,11 +204,7 @@ class SettingsScreenTest {
 
   @Test
   fun `cancelling the sign-out confirmation stays signed in`() {
-    runBlocking {
-      settingsStore.setServerUrl(server.url("/").toString())
-      settingsStore.setApiKey(API_KEY)
-      settingsStore.setEmail(EMAIL)
-    }
+    runBlocking { settingsStore.save(server.url("/").toString(), API_KEY, EMAIL) }
     val viewModel = SettingsViewModel(repository, settingsStore)
     composeRule.setContent { SettingsScreen(viewModel = viewModel) }
     waitForText(string(R.string.settings_signed_in))

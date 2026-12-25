@@ -122,8 +122,7 @@ class HomeViewModelTest {
   }
 
   private fun connect(apiKey: String) = runBlocking {
-    settingsStore.setServerUrl(server.url("/").toString())
-    settingsStore.setApiKey(apiKey)
+    settingsStore.save(server.url("/").toString(), apiKey)
   }
 
   @Test
@@ -153,7 +152,7 @@ class HomeViewModelTest {
     // The hero is published independently, so wait for the first memories request to be in flight.
     assertTrue(firstMemoriesArrived.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
 
-    settingsStore.setApiKey("k2")
+    settingsStore.save(server.url("/").toString(), "k2")
     // Second generation's memories request has arrived too, so the first one is truly in flight.
     assertTrue(memoriesArrived.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
     withTimeout(TIMEOUT_MS) {

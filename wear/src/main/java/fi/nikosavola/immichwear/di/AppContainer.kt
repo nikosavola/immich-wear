@@ -6,6 +6,7 @@ import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.wear.tiles.TileService
 import coil3.ImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import fi.nikosavola.immichwear.data.AndroidKeystoreApiKeyCipher
@@ -15,11 +16,13 @@ import fi.nikosavola.immichwear.data.FileAssetCache
 import fi.nikosavola.immichwear.data.ImmichRepository
 import fi.nikosavola.immichwear.data.SettingsStore
 import fi.nikosavola.immichwear.data.api.createImmichClients
+import fi.nikosavola.immichwear.tile.ImmichTileService
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.withContext
 
 private const val SETTINGS_DATASTORE_FILE_NAME = "settings.preferences_pb"
 private const val ASSET_CACHE_DIR_NAME = "asset_cache"
@@ -74,6 +77,7 @@ class AppContainer(
       settingsStore,
       assetCache = assetCache,
       settingsPrimed = applicationScope.async { settingsStore.currentSettings() },
+      onAccountGone = { dropPhotosOutsideRepository(context) },
     )
 
   // Shares clients.okHttpClient (api-key header + dynamic base URL rewrite) with every thumbnail
@@ -83,4 +87,12 @@ class AppContainer(
     ImageLoader.Builder(context)
       .components { add(OkHttpNetworkFetcherFactory(callFactory = { clients.okHttpClient })) }
       .build()
+
+  // Images are cached under the same address for every server and account, so the next account
+  // would be shown the last one's photos.
+  private suspend fun dropPhotosOutsideRepository(context: Context) {
+    imageLoader.memoryCache?.clear()
+    withContext(Dispatchers.IO) { imageLoader.diskCache?.clear() }
+    TileService.getUpdater(context).requestUpdate(ImmichTileService::class.java)
+  }
 }
