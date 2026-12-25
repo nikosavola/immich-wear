@@ -1,6 +1,6 @@
 # Releasing
 
-How to cut a signed release of the `direct`-flavor watch app and its phone companion, and get them
+How to sign and release the watch app and its phone companion, and get them
 onto GitHub Releases without triggering Android's "unverified developer" warning on certified
 devices.
 
@@ -101,31 +101,39 @@ doesn't move `fi.nikosavola.immichwear` any closer to being published on Play.
    1000`. It's a literal rather than derived from `releaseNumber` because F-Droid's update
    checker (`fdroid checkupdates`) can only parse a literal integer out of the build file, and a
    broken parse fails the fdroiddata CI - see the comment in `wear/build.gradle.kts`.
-   `release.yml` fails the tag push loudly if the two drift apart.
-4. Commit that change.
-5. Tag it `vX.Y.Z` (matching the `push: tags: 'v*'` trigger) and push the tag:
+   `release.yml` fails loudly if the two drift apart.
+4. Write what's new, at most 500 characters, in
+   `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`, one file for the phone's
+   `versionCode` and one for the watch's. Play, F-Droid and the GitHub Release show these.
+5. Merge that, then run the "Release" workflow. It builds both signed APKs and both Play bundles,
+   checks they all share one certificate, puts the bundles in Play's internal testing, and attaches
+   everything to a draft GitHub Release. A draft has no tag yet, so F-Droid can't see it.
+6. Install the update from Play as an internal tester and try it. For another try, fix it, bump the
+   version codes and run the workflow again. The version name can stay.
+7. Publish the draft on GitHub. That creates the tag, and each channel takes it from there:
 
-   ```bash
-   git tag v1.0.0
-   git push origin v1.0.0
-   ```
+| Channel | What happens |
+| --- | --- |
+| GitHub Release | The APKs are public. Apps such as Obtainium find them there. |
+| Google Play | `google-play.yml` promotes the tested bundles to production. Google reviews them first. |
+| F-Droid | Its bot finds the new tag, usually within a day, builds the `fdroid` flavor from source and signs it with its own key. The build and publishing take a few more days. |
+| GitHub Packages | `publish.yml` publishes `fi.nikosavola:immich-api`. |
 
-6. `release.yml` runs: builds both signed APKs and both Play bundles, checks they all share one
-   certificate, and creates a GitHub Release for the tag with them attached. `publish.yml` runs alongside it and publishes `fi.nikosavola:immich-api` to this repo's
-   GitHub Packages registry, versioned by the tag. GitHub Packages won't let an existing version be
-   overwritten, so a half-failed publish leaves that version in place needing a manual delete from
-   the package page before the same tag can be retried (`workflow_dispatch` re-runs publish.yml
-   alone, without re-cutting the GitHub Release).
+Don't push a `v*` tag by hand. F-Droid and `publish.yml` react to any of them, and GitHub Packages
+won't let a version be overwritten. If a publish fails halfway, delete that version on the package
+page and run `publish.yml` by hand.
 
-## 6. Scope this pipeline does not cover
+## 6. Google Play access
 
-- **Play Store upload**: `release.yml` builds the Play bundles but does not upload them. Download
-  `wear-playstore-release.aab` and `mobile-release.aab` from the GitHub Release and upload both to
-  the same Play release by hand. See [PLAY_STORE.md](PLAY_STORE.md) for the listing and review
-  steps.
-- **F-Droid distribution**: F-Droid builds and signs the `fdroid` flavor from source tags using
-  its own infrastructure - the release.yml artifacts above are irrelevant to it. The fdroiddata
-  metadata pins each `Builds:` entry to a tag commit and auto-updates via
-  `UpdateCheckMode: Tags`, so a normal `vX.Y.Z` tag push is all a release needs. Until the
-  fdroiddata merge request is merged, though, new versions must be added to that MR by hand
-  (its CI runs `fdroid checkupdates`, which fails if `CurrentVersion` lags the newest tag).
+The Play jobs are skipped until the repository variables `PLAY_SERVICE_ACCOUNT` and
+`PLAY_IDENTITY_PROVIDER` are set. The setup, and what to do when Play refuses a release, are in
+[Wear for AnkiDroid's release guide](https://github.com/nikosavola/Wear-for-AnkiDroid/blob/main/docs/RELEASING.md#google-play),
+which has the action both apps use. The store texts and screenshots are not uploaded, see
+[PLAY_STORE.md](PLAY_STORE.md).
+
+## 7. F-Droid
+
+The recipe lives in fdroiddata, with `AutoUpdateMode: Version` and `UpdateCheckMode: Tags`, so a new
+tag is all F-Droid needs. The copy in `metadata/` is only for `fdroid.yml`, which checks on every
+pull request that F-Droid's tools still accept the app. Bump its versions with every release. A
+change to the recipe itself, such as a new build step, needs a merge request to fdroiddata.
