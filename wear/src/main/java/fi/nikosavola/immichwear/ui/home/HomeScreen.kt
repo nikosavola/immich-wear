@@ -1,57 +1,86 @@
 package fi.nikosavola.immichwear.ui.home
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.CardDefaults
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
-import androidx.wear.compose.material3.TitleCard
 import androidx.wear.compose.material3.lazy.TransformationSpec
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
-import coil3.compose.rememberAsyncImagePainter
 import fi.nikosavola.immichwear.R
-import fi.nikosavola.immichwear.data.api.AssetThumbnailSize
-import fi.nikosavola.immichwear.data.api.thumbnailUrl
+import fi.nikosavola.immichwear.ui.PhotoCard
+import fi.nikosavola.immichwear.ui.detail.formatTakenAt
+
+private val HERO_PICTURE_HEIGHT = 24.dp
+
+// Without a title, the first card has to start below the clock by itself.
+private const val FIRST_CARD_TOP_FRACTION = 0.15f
+
+/** Where the rows of Home lead. */
+class HomeActions(
+  val onLatestPhoto: () -> Unit,
+  val onMemories: () -> Unit,
+  val onAllPhotos: () -> Unit,
+  val onAlbums: () -> Unit,
+  val onFavorites: () -> Unit,
+  val onSettings: () -> Unit,
+)
 
 @Composable
-fun HomeScreen(
-  viewModel: HomeViewModel,
-  onNavigateToTimeline: () -> Unit,
-  onNavigateToAlbums: () -> Unit,
-  onNavigateToFavorites: () -> Unit,
-  onNavigateToSettings: () -> Unit,
-  onMemoryClick: (assetId: String) -> Unit,
-) {
+fun HomeScreen(viewModel: HomeViewModel, actions: HomeActions) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  LifecycleResumeEffect(viewModel) {
+    viewModel.onShown()
+    onPauseOrDispose {}
+  }
+  // Signing in or out swaps the whole list, which starts at its top.
+  key(uiState::class) { HomeList(uiState, actions) }
+}
+
+@Composable
+private fun HomeList(uiState: HomeUiState, actions: HomeActions) {
   val listState = rememberTransformingLazyColumnState()
   val transformationSpec = rememberTransformationSpec()
 
   ScreenScaffold(scrollState = listState) { contentPadding ->
     TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
-      item { ListHeader { Text(text = stringResource(R.string.app_name)) } }
-      when (val state = uiState) {
+      when (uiState) {
         is HomeUiState.Loading -> {
-          item { Text(text = stringResource(R.string.loading)) }
+          item { HomeMessage(text = stringResource(R.string.loading)) }
         }
         is HomeUiState.NotConnected -> {
-          item { Text(text = stringResource(R.string.home_not_connected)) }
+          item { ListHeader { Text(text = stringResource(R.string.app_name)) } }
+          item { HomeMessage(text = stringResource(R.string.home_not_connected)) }
           item {
             Button(
-              onClick = onNavigateToSettings,
-              modifier = Modifier.fillMaxWidth().transformedHeight(this, transformationSpec),
+              onClick = actions.onSettings,
+              modifier =
+                Modifier.fillMaxWidth()
+                  .transformedHeight(this, transformationSpec)
+                  .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
               transformation = SurfaceTransformation(transformationSpec),
             ) {
               Text(text = stringResource(R.string.settings_connect_button))
@@ -59,109 +88,87 @@ fun HomeScreen(
           }
         }
         is HomeUiState.Connected -> {
-          connectedHomeItems(
-            transformationSpec = transformationSpec,
-            heroAssetId = state.heroAssetId,
-            memory = state.memory,
-            onNavigateToTimeline = onNavigateToTimeline,
-            onNavigateToAlbums = onNavigateToAlbums,
-            onNavigateToFavorites = onNavigateToFavorites,
-            onNavigateToSettings = onNavigateToSettings,
-            onMemoryClick = onMemoryClick,
-          )
+          connectedHomeItems(transformationSpec, uiState, actions)
         }
       }
     }
   }
 }
 
+@Composable
+private fun HomeMessage(text: String) {
+  Text(
+    text = text,
+    textAlign = TextAlign.Center,
+    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+  )
+}
+
 private fun TransformingLazyColumnScope.connectedHomeItems(
   transformationSpec: TransformationSpec,
-  heroAssetId: String?,
-  memory: HomeMemoryPreview?,
-  onNavigateToTimeline: () -> Unit,
-  onNavigateToAlbums: () -> Unit,
-  onNavigateToFavorites: () -> Unit,
-  onNavigateToSettings: () -> Unit,
-  onMemoryClick: (assetId: String) -> Unit,
+  state: HomeUiState.Connected,
+  actions: HomeActions,
 ) {
-  if (memory != null) {
-    memoryCardItem(transformationSpec, memory, onMemoryClick)
-  }
-  item {
-    if (heroAssetId != null) {
-      TitleCard(
-        onClick = onNavigateToTimeline,
-        containerPainter =
-          rememberAsyncImagePainter(
-            model = thumbnailUrl(heroAssetId, AssetThumbnailSize.THUMBNAIL),
-            contentScale = ContentScale.Crop,
+  item(key = "latest") {
+    PhotoCard(
+      assetId = state.hero?.id,
+      title = stringResource(R.string.home_latest_photo),
+      // A blank line keeps the card's height while the photo loads.
+      subtitle = state.hero?.let { formatTakenAt(LocalContext.current, it.localDateTime) } ?: "",
+      onClick = if (state.hero != null) actions.onLatestPhoto else actions.onAllPhotos,
+      pictureHeight = HERO_PICTURE_HEIGHT,
+      modifier =
+        Modifier.fillMaxWidth()
+          .transformedHeight(this, transformationSpec)
+          .minimumVerticalContentPadding(
+            top = (LocalConfiguration.current.screenHeightDp * FIRST_CARD_TOP_FRACTION).dp,
+            bottom = CardDefaults.minimumVerticalListContentPadding,
           ),
-        title = { Text(text = stringResource(R.string.timeline_title)) },
+      transformation = SurfaceTransformation(transformationSpec),
+    )
+  }
+  if (state.memories != null || state.expectsMemories) {
+    item(key = "memories") {
+      PhotoCard(
+        assetId = state.memories?.assets?.first()?.id,
+        title = stringResource(R.string.home_memory_title),
+        subtitle =
+          state.memories?.let {
+            pluralStringResource(R.plurals.home_memory_years_ago, it.yearsAgo, it.yearsAgo)
+          } ?: "",
+        onClick = { if (state.memories != null) actions.onMemories() },
         modifier = Modifier.fillMaxWidth().transformedHeight(this, transformationSpec),
         transformation = SurfaceTransformation(transformationSpec),
       )
-    } else {
-      Button(
-        onClick = onNavigateToTimeline,
-        modifier = Modifier.fillMaxWidth().transformedHeight(this, transformationSpec),
-        transformation = SurfaceTransformation(transformationSpec),
-      ) {
-        Text(text = stringResource(R.string.timeline_title))
-      }
     }
   }
-  item {
-    FilledTonalButton(
-      onClick = onNavigateToAlbums,
-      modifier = Modifier.fillMaxWidth().transformedHeight(this, transformationSpec),
-      transformation = SurfaceTransformation(transformationSpec),
-    ) {
-      Text(text = stringResource(R.string.albums_title))
-    }
+  item(key = "all") { HomeRow(R.string.timeline_title, actions.onAllPhotos, transformationSpec) }
+  item(key = "albums") { HomeRow(R.string.albums_title, actions.onAlbums, transformationSpec) }
+  item(key = "favorites") {
+    HomeRow(R.string.favorites_title, actions.onFavorites, transformationSpec)
   }
-  item {
-    FilledTonalButton(
-      onClick = onNavigateToFavorites,
-      modifier = Modifier.fillMaxWidth().transformedHeight(this, transformationSpec),
-      transformation = SurfaceTransformation(transformationSpec),
-    ) {
-      Text(text = stringResource(R.string.favorites_title))
-    }
-  }
-  item {
-    FilledTonalButton(
-      onClick = onNavigateToSettings,
-      modifier = Modifier.fillMaxWidth().transformedHeight(this, transformationSpec),
-      transformation = SurfaceTransformation(transformationSpec),
-    ) {
-      Text(text = stringResource(R.string.settings_title))
-    }
+  item(key = "settings") {
+    HomeRow(
+      R.string.settings_title,
+      actions.onSettings,
+      transformationSpec,
+      Modifier.minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+    )
   }
 }
 
-private fun TransformingLazyColumnScope.memoryCardItem(
+@Composable
+private fun TransformingLazyColumnItemScope.HomeRow(
+  @StringRes title: Int,
+  onClick: () -> Unit,
   transformationSpec: TransformationSpec,
-  memory: HomeMemoryPreview,
-  onMemoryClick: (assetId: String) -> Unit,
+  modifier: Modifier = Modifier,
 ) {
-  item {
-    TitleCard(
-      onClick = { onMemoryClick(memory.assetId) },
-      containerPainter =
-        rememberAsyncImagePainter(
-          model = thumbnailUrl(memory.assetId, AssetThumbnailSize.THUMBNAIL),
-          contentScale = ContentScale.Crop,
-        ),
-      title = { Text(text = stringResource(R.string.home_memory_title)) },
-      subtitle = {
-        Text(
-          text =
-            pluralStringResource(R.plurals.home_memory_years_ago, memory.yearsAgo, memory.yearsAgo)
-        )
-      },
-      modifier = Modifier.fillMaxWidth().transformedHeight(this, transformationSpec),
-      transformation = SurfaceTransformation(transformationSpec),
-    )
+  FilledTonalButton(
+    onClick = onClick,
+    modifier = modifier.fillMaxWidth().transformedHeight(this, transformationSpec),
+    transformation = SurfaceTransformation(transformationSpec),
+  ) {
+    Text(text = stringResource(title))
   }
 }

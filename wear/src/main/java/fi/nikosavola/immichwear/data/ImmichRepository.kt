@@ -180,9 +180,26 @@ class ImmichRepository(
    * Today's "on this day" memories - one entry per past year with a match, each carrying its own
    * assets. Not paginated: the server returns the whole day's set in one response.
    */
-  suspend fun memories(): ImmichResult<List<MemoryDto>> = configured {
-    api.getMemories(LocalDate.now().toString())
+  suspend fun memories(): ImmichResult<List<MemoryDto>> {
+    val generationBeforeFetch = cacheGeneration.get()
+    val result = configured { api.getMemories(LocalDate.now().toString()) }
+    if (result is ImmichResult.Success) {
+      val first = result.value.firstNotNullOfOrNull { it.assets.firstOrNull() }
+      cacheLock.withLock {
+        if (cacheGeneration.get() == generationBeforeFetch) {
+          if (first != null) {
+            assetCache.save(MEMORIES_CACHE_KEY, listOf(first))
+          } else {
+            assetCache.remove(MEMORIES_CACHE_KEY)
+          }
+        }
+      }
+    }
+    return result
   }
+
+  /** Whether there were memories the last time they were asked for. */
+  suspend fun expectsMemories(): Boolean = assetCache.load(MEMORIES_CACHE_KEY) != null
 
   /** Library-wide photo/video counts, e.g. for the companion phone app's post-login summary. */
   suspend fun assetStatistics(): ImmichResult<AssetStatsResponseDto> = configured {
@@ -225,7 +242,7 @@ class ImmichRepository(
     page: Int?,
     fetch: suspend () -> ImmichResult<TimelinePage>,
   ): ImmichResult<TimelinePage> {
-    if (page != null) return fetch()
+    if (page != null && page > 1) return fetch()
     val generationBeforeFetch = cacheGeneration.get()
     val result = fetch()
     return when {
@@ -264,6 +281,7 @@ class ImmichRepository(
 
   private companion object {
     const val TIMELINE_CACHE_KEY = "timeline"
+    const val MEMORIES_CACHE_KEY = "memories"
     const val FAVORITES_CACHE_KEY = "favorites"
   }
 }
