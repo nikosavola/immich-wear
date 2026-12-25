@@ -1,12 +1,31 @@
 package fi.nikosavola.immichwear.ui.navigation
 
 import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.navigation.NavHostController
 import androidx.test.core.app.ApplicationProvider
+import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
 import fi.nikosavola.immichwear.R
 import fi.nikosavola.immichwear.data.FakeApiKeyCipher
 import fi.nikosavola.immichwear.di.AppContainer
+import fi.nikosavola.immichwear.ui.dateOf
+import fi.nikosavola.immichwear.ui.nameOf
+import kotlinx.coroutines.runBlocking
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,6 +59,64 @@ class NavGraphTest {
     composeRule.setContent { ImmichNavHost(appContainer()) }
 
     waitForText(string(R.string.home_not_connected))
+  }
+
+  private fun photoJson(id: String) =
+    """{"id": "$id", "type": "IMAGE", "originalFileName": "$id.jpg", "isFavorite": false,""" +
+      """ "localDateTime": "${dateOf(id)}"}"""
+
+  @Test
+  fun `the viewer comes back to the same photo after the process was recreated`() {
+    var library = listOf("a2", "a1")
+    val server = MockWebServer()
+    server.dispatcher =
+      object : Dispatcher() {
+        override fun dispatch(request: RecordedRequest): MockResponse =
+          if (request.path == "/api/search/metadata") {
+            val items = library.joinToString(transform = ::photoJson)
+            MockResponse().setBody("""{"assets": {"items": [$items], "nextPage": null}}""")
+          } else {
+            MockResponse().setResponseCode(404)
+          }
+      }
+    server.start()
+    val container = appContainer()
+    runBlocking {
+      container.settingsStore.setServerUrl(server.url("/").toString())
+      container.settingsStore.setApiKey("test-api-key")
+    }
+    lateinit var navController: NavHostController
+    val process = StateRestorationTester(composeRule)
+    process.setContent {
+      // View models end with the process, so they get an owner that isn't restored either.
+      val owner = remember {
+        object : ViewModelStoreOwner {
+          override val viewModelStore = ViewModelStore()
+        }
+      }
+      CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+        navController = rememberSwipeDismissableNavController()
+        ImmichNavHost(container, navController)
+      }
+    }
+    composeRule.runOnIdle { navController.navigate(ImmichRoutes.assetDetailFromTimeline("a2")) }
+    waitForPhoto("a2")
+    composeRule.onNodeWithContentDescription(nameOf("a2")).performTouchInput { swipeUp() }
+    waitForPhoto("a1")
+    composeRule.waitForIdle()
+
+    library = listOf("a3") + library
+    process.emulateSavedInstanceStateRestore()
+
+    waitForPhoto("a1")
+    composeRule.onNodeWithContentDescription(nameOf("a2")).assertDoesNotExist()
+    server.shutdown()
+  }
+
+  private fun waitForPhoto(id: String) {
+    composeRule.waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) {
+      composeRule.onAllNodesWithContentDescription(nameOf(id)).fetchSemanticsNodes().isNotEmpty()
+    }
   }
 
   @Test

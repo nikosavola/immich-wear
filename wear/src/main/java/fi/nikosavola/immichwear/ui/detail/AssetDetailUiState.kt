@@ -9,17 +9,17 @@ sealed interface AssetDetailUiState {
   data class Error(val error: ImmichError) : AssetDetailUiState
 
   /**
-   * [assets] is the sibling list re-fetched from the same source (timeline/album/favorites) the
-   * user opened this asset from, used only to page to the next/previous photo - not for the
-   * currently-viewed asset's own metadata, which always comes from [asset]. [nextPage] lets
+   * [assets] is the list the user opened this asset from (timeline/album/favorites/memories), used
+   * to page to the next/previous photo. [nextPage] lets
    * [fi.nikosavola.immichwear.ui.detail.AssetDetailViewModel.onPageSettled] fetch further pages
-   * once [currentIndex] reaches the end of what's loaded so far.
+   * once [currentIndex] gets near the end of what's loaded so far.
    */
   data class Loaded(
     val assets: List<AssetDto>,
     val currentIndex: Int,
     val nextPage: Int? = null,
     val isLoadingMore: Boolean = false,
+    val loadMoreFailed: Boolean = false,
     val isTogglingFavorite: Boolean = false,
   ) : AssetDetailUiState {
     val asset: AssetDto

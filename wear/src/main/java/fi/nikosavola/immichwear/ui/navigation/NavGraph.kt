@@ -1,7 +1,10 @@
 package fi.nikosavola.immichwear.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -29,6 +32,7 @@ import fi.nikosavola.immichwear.ui.settings.SettingsScreen
 import fi.nikosavola.immichwear.ui.settings.SettingsViewModel
 import fi.nikosavola.immichwear.ui.timeline.PagedAssetsViewModel
 import fi.nikosavola.immichwear.ui.timeline.TimelineScreen
+import fi.nikosavola.immichwear.ui.timeline.TimelineUiState
 
 private const val SOURCE_ARG = "source"
 private const val ASSET_ID_ARG = "assetId"
@@ -40,12 +44,18 @@ fun ImmichNavHost(
   navController: NavHostController = rememberSwipeDismissableNavController(),
   startDestination: String = ImmichRoutes.HOME,
 ) {
+  // What the viewer pages through. Not saved: after the process was recreated it fetches the list.
+  val shownPhotos = remember { ShownPhotos() }
   AppScaffold {
     SwipeDismissableNavHost(navController = navController, startDestination = startDestination) {
-      composable(ImmichRoutes.HOME) { HomeDestination(appContainer, navController) }
+      composable(ImmichRoutes.HOME) { HomeDestination(appContainer, navController, shownPhotos) }
       composable(ImmichRoutes.SETTINGS) { SettingsDestination(appContainer) }
-      composable(ImmichRoutes.TIMELINE) { TimelineDestination(appContainer, navController) }
-      composable(ImmichRoutes.FAVORITES) { FavoritesDestination(appContainer, navController) }
+      composable(ImmichRoutes.TIMELINE) {
+        TimelineDestination(appContainer, navController, shownPhotos)
+      }
+      composable(ImmichRoutes.FAVORITES) {
+        FavoritesDestination(appContainer, navController, shownPhotos)
+      }
       composable(
         ImmichRoutes.ASSET_DETAIL_PATTERN,
         arguments =
@@ -56,7 +66,7 @@ fun ImmichNavHost(
       ) { backStackEntry ->
         val source = backStackEntry.arguments?.getString(SOURCE_ARG).orEmpty()
         val assetId = backStackEntry.arguments?.getString(ASSET_ID_ARG).orEmpty()
-        AssetDetailDestination(appContainer, navController, source, assetId)
+        AssetDetailDestination(appContainer, navController, shownPhotos, source, assetId)
       }
       composable(ImmichRoutes.ALBUMS) { AlbumsDestination(appContainer, navController) }
       composable(
@@ -64,18 +74,30 @@ fun ImmichNavHost(
         arguments = listOf(navArgument(ALBUM_ID_ARG) { type = NavType.StringType }),
       ) { backStackEntry ->
         val albumId = backStackEntry.arguments?.getString(ALBUM_ID_ARG).orEmpty()
-        AlbumDetailDestination(appContainer, navController, albumId)
+        AlbumDetailDestination(appContainer, navController, shownPhotos, albumId)
       }
     }
   }
 }
 
-@Composable
-private inline fun <reified VM : ViewModel> immichViewModel(crossinline create: () -> VM): VM =
-  viewModel(factory = viewModelFactory { initializer { create() } })
+private class ShownPhotos {
+  var list: TimelineUiState.Loaded? = null
+}
+
+private val PagedAssetsViewModel.loaded: TimelineUiState.Loaded?
+  get() = uiState.value as? TimelineUiState.Loaded
 
 @Composable
-private fun HomeDestination(appContainer: AppContainer, navController: NavHostController) {
+private inline fun <reified VM : ViewModel> immichViewModel(
+  crossinline create: CreationExtras.() -> VM
+): VM = viewModel(factory = viewModelFactory { initializer { create() } })
+
+@Composable
+private fun HomeDestination(
+  appContainer: AppContainer,
+  navController: NavHostController,
+  shownPhotos: ShownPhotos,
+) {
   val viewModel = immichViewModel {
     HomeViewModel(appContainer.settingsStore, appContainer.repository)
   }
@@ -86,6 +108,7 @@ private fun HomeDestination(appContainer: AppContainer, navController: NavHostCo
     onNavigateToFavorites = { navController.navigate(ImmichRoutes.FAVORITES) },
     onNavigateToSettings = { navController.navigate(ImmichRoutes.SETTINGS) },
     onMemoryClick = { assetId ->
+      shownPhotos.list = null
       navController.navigate(ImmichRoutes.assetDetailFromMemory(assetId))
     },
   )
@@ -107,11 +130,16 @@ private fun SettingsDestination(appContainer: AppContainer) {
 }
 
 @Composable
-private fun TimelineDestination(appContainer: AppContainer, navController: NavHostController) {
+private fun TimelineDestination(
+  appContainer: AppContainer,
+  navController: NavHostController,
+  shownPhotos: ShownPhotos,
+) {
   val viewModel = immichViewModel { PagedAssetsViewModel(appContainer.repository::timeline) }
   TimelineScreen(
     viewModel = viewModel,
     onAssetClick = { assetId ->
+      shownPhotos.list = viewModel.loaded
       navController.navigate(ImmichRoutes.assetDetailFromTimeline(assetId))
     },
     onNavigateToSettings = { navController.navigate(ImmichRoutes.SETTINGS) },
@@ -119,11 +147,16 @@ private fun TimelineDestination(appContainer: AppContainer, navController: NavHo
 }
 
 @Composable
-private fun FavoritesDestination(appContainer: AppContainer, navController: NavHostController) {
+private fun FavoritesDestination(
+  appContainer: AppContainer,
+  navController: NavHostController,
+  shownPhotos: ShownPhotos,
+) {
   val viewModel = immichViewModel { PagedAssetsViewModel(appContainer.repository::favorites) }
   FavoritesScreen(
     viewModel = viewModel,
     onAssetClick = { assetId ->
+      shownPhotos.list = viewModel.loaded
       navController.navigate(ImmichRoutes.assetDetailFromFavorites(assetId))
     },
     onNavigateToSettings = { navController.navigate(ImmichRoutes.SETTINGS) },
@@ -134,14 +167,17 @@ private fun FavoritesDestination(appContainer: AppContainer, navController: NavH
 private fun AssetDetailDestination(
   appContainer: AppContainer,
   navController: NavHostController,
+  shownPhotos: ShownPhotos,
   source: String,
   assetId: String,
 ) {
   val viewModel = immichViewModel {
     AssetDetailViewModel(
       repository = appContainer.repository,
-      assetId = assetId,
+      openedId = assetId,
       fetchPage = fetchPageFor(source, appContainer.repository),
+      shown = shownPhotos.list,
+      savedState = createSavedStateHandle(),
     )
   }
   AssetDetailScreen(
@@ -196,12 +232,14 @@ private fun AlbumsDestination(appContainer: AppContainer, navController: NavHost
 private fun AlbumDetailDestination(
   appContainer: AppContainer,
   navController: NavHostController,
+  shownPhotos: ShownPhotos,
   albumId: String,
 ) {
   val viewModel = immichViewModel { AlbumDetailViewModel(appContainer.repository, albumId) }
   AlbumDetailScreen(
     viewModel = viewModel,
     onAssetClick = { assetId ->
+      shownPhotos.list = viewModel.loaded
       navController.navigate(ImmichRoutes.assetDetailFromAlbum(albumId, assetId))
     },
     onNavigateToSettings = { navController.navigate(ImmichRoutes.SETTINGS) },

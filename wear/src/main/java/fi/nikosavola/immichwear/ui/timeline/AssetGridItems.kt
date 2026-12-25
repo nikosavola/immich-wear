@@ -93,8 +93,8 @@ private fun TransformingLazyColumnScope.loadedItems(
 }
 
 @Composable
-private fun RetryRow(text: String, onClick: () -> Unit) {
-  FilledTonalButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+internal fun RetryRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+  FilledTonalButton(onClick = onClick, modifier = modifier.fillMaxWidth()) {
     Text(text = text, style = MaterialTheme.typography.bodySmall)
   }
 }

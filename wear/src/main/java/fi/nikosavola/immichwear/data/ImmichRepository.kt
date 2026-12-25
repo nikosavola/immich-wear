@@ -12,6 +12,7 @@ import fi.nikosavola.immichwear.data.api.dto.UpdateAssetRequest
 import fi.nikosavola.immichwear.data.api.dto.UserDto
 import java.io.IOException
 import java.time.LocalDate
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -68,6 +69,8 @@ class ImmichRepository(
   // so unrelated fetches on other screens don't serialize behind each other.
   private val cacheLock = Mutex()
 
+  private val favoriteChanges = ConcurrentHashMap<String, Boolean>()
+
   /**
    * Validates [serverUrlInput] and [apiKey] with `GET /users/me` against a throwaway client before
    * persisting anything, so a rejected or offline attempt never touches [settingsStore].
@@ -103,6 +106,7 @@ class ImmichRepository(
     cacheLock.withLock {
       cacheGeneration.incrementAndGet()
       assetCache.clear()
+      favoriteChanges.clear()
     }
   }
 
@@ -190,9 +194,15 @@ class ImmichRepository(
     api.getAssetInfo(assetId)
   }
 
-  suspend fun setFavorite(assetId: String, isFavorite: Boolean): ImmichResult<Unit> = configured {
-    api.updateAsset(assetId, UpdateAssetRequest(isFavorite))
+  suspend fun setFavorite(assetId: String, isFavorite: Boolean): ImmichResult<Unit> {
+    val result = configured { api.updateAsset(assetId, UpdateAssetRequest(isFavorite)) }
+    if (result is ImmichResult.Success) favoriteChanges[assetId] = isFavorite
+    return result
   }
+
+  /** Brings an [asset] from a list that was fetched earlier up to date with [setFavorite]. */
+  fun withFavoriteChange(asset: AssetDto): AssetDto =
+    favoriteChanges[asset.id]?.let { asset.copy(isFavorite = it) } ?: asset
 
   private suspend fun <T> configured(block: suspend () -> T): ImmichResult<T> {
     settingsPrimed.await()
