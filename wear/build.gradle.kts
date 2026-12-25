@@ -72,14 +72,16 @@ android {
   // flavor, never subtract from a shared one, so this can't live in src/main (fdroid would inherit
   // it) or be named after either flavor (the other one would miss it) - src/googlePlayServices is
   // wired into exactly the two flavors that need it, with zero duplication.
+  // The directory has to be in the kotlin set: Kotlin files in a directory that is only in the java
+  // set are skipped without a warning.
   sourceSets {
     getByName("direct") {
-      java.directories.add("src/googlePlayServices/java")
+      kotlin.directories.add("src/googlePlayServices/java")
       res.directories.add("src/googlePlayServices/res")
       manifest.srcFile("src/googlePlayServices/AndroidManifest.xml")
     }
     getByName("playstore") {
-      java.directories.add("src/googlePlayServices/java")
+      kotlin.directories.add("src/googlePlayServices/java")
       res.directories.add("src/googlePlayServices/res")
       manifest.srcFile("src/googlePlayServices/AndroidManifest.xml")
     }

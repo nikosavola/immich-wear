@@ -30,7 +30,8 @@ sealed interface LoginOutcome {
   data object SendFailed : LoginOutcome
 }
 
-private const val RESULT_TIMEOUT_MS = 15_000L
+// The watch makes two requests to the server before it replies, often over Bluetooth.
+private const val RESULT_TIMEOUT_MS = 30_000L
 
 /**
  * Sends [LoginRequest] to a paired watch running Immich Wear over the Wear OS Data Layer, and waits
