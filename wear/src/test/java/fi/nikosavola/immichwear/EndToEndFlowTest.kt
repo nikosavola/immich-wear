@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import fi.nikosavola.immichwear.ui.MainActivity
+import fi.nikosavola.immichwear.ui.nameOf
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -140,10 +141,10 @@ class EndToEndFlowTest {
 
     // Home -> Timeline, one asset.
     composeRule.onNodeWithText(string(R.string.timeline_title)).performClick()
-    waitForContentDescription("asset-1.jpg")
+    waitForContentDescription(nameOf("asset-1"))
 
     // Timeline -> AssetDetail.
-    composeRule.onNodeWithContentDescription("asset-1.jpg").performClick()
+    composeRule.onNodeWithContentDescription(nameOf("asset-1")).performClick()
     waitForContentDescription("asset-1.jpg")
   }
 }

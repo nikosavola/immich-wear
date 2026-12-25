@@ -1,12 +1,18 @@
 package fi.nikosavola.immichwear.ui.detail
 
+import android.content.Context
+import android.text.format.DateUtils
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.style.TextAlign
 import androidx.wear.compose.material3.Text
 import fi.nikosavola.immichwear.data.api.dto.ExifInfoDto
+import java.time.LocalDateTime
 import java.time.OffsetDateTime
+import java.time.Year
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
+import java.util.Formatter
 
 @Composable
 fun ExifDetails(exif: ExifInfoDto) {
@@ -38,7 +44,7 @@ private fun formatCameraSettings(exif: ExifInfoDto): String? {
   return parts.joinToString(" · ").ifBlank { null }
 }
 
-private fun formatLocation(exif: ExifInfoDto): String? =
+internal fun formatLocation(exif: ExifInfoDto): String? =
   listOfNotNull(exif.city, exif.country).joinToString(", ").ifBlank { null }
 
 private const val BYTES_PER_KB = 1024.0
@@ -60,3 +66,39 @@ fun formatLocalDateTime(raw: String): String =
   } catch (e: DateTimeParseException) {
     raw
   }
+
+private const val LOCAL_DATE_TIME_LENGTH = "2026-01-01T00:00:00".length
+
+/**
+ * When the photo was taken, the way the watch's language and 12 or 24 hour setting write it. The
+ * year shows only for other years than this one, and then replaces the weekday.
+ */
+fun formatTakenAt(context: Context, localDateTime: String): String {
+  val weekday = if (isThisYear(localDateTime)) DateUtils.FORMAT_SHOW_WEEKDAY else 0
+  return format(context, localDateTime, weekday or DateUtils.FORMAT_SHOW_TIME)
+}
+
+/** Like [formatTakenAt], without the time. */
+fun formatTakenOn(context: Context, localDateTime: String): String =
+  format(context, localDateTime, flags = 0)
+
+private const val YEAR_DIGITS = 4
+
+private fun isThisYear(localDateTime: String): Boolean =
+  localDateTime.take(YEAR_DIGITS).toIntOrNull() == Year.now().value
+
+// The server sends the photo's local time marked as UTC, so it is also shown as UTC. An unexpected
+// string is shown as it is.
+private fun format(context: Context, localDateTime: String, flags: Int): String {
+  val millis =
+    try {
+      LocalDateTime.parse(localDateTime.take(LOCAL_DATE_TIME_LENGTH))
+        .toInstant(ZoneOffset.UTC)
+        .toEpochMilli()
+    } catch (_: DateTimeParseException) {
+      return localDateTime
+    }
+  val year = if (isThisYear(localDateTime)) DateUtils.FORMAT_NO_YEAR else DateUtils.FORMAT_SHOW_YEAR
+  val allFlags = flags or year or DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_ALL
+  return DateUtils.formatDateRange(context, Formatter(), millis, millis, allFlags, "UTC").toString()
+}
