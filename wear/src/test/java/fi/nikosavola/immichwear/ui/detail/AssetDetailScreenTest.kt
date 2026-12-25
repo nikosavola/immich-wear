@@ -1,15 +1,20 @@
 package fi.nikosavola.immichwear.ui.detail
 
 import android.content.Context
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.annotation.StringRes
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performRotaryScrollInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipeDown
@@ -22,6 +27,7 @@ import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
 import fi.nikosavola.immichwear.R
 import fi.nikosavola.immichwear.data.FakeApiKeyCipher
+import fi.nikosavola.immichwear.data.ImmichError
 import fi.nikosavola.immichwear.data.ImmichRepository
 import fi.nikosavola.immichwear.data.ImmichResult
 import fi.nikosavola.immichwear.data.SettingsStore
@@ -31,6 +37,9 @@ import fi.nikosavola.immichwear.data.api.createImmichClients
 import fi.nikosavola.immichwear.data.api.dto.AssetDto
 import fi.nikosavola.immichwear.data.api.dto.AssetTypeEnum
 import fi.nikosavola.immichwear.data.api.thumbnailUrl
+import fi.nikosavola.immichwear.ui.dateOf
+import fi.nikosavola.immichwear.ui.nameOf
+import fi.nikosavola.immichwear.ui.timeline.TimelineUiState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
@@ -128,7 +137,7 @@ class AssetDetailScreenTest {
       id = id,
       type = AssetTypeEnum.IMAGE,
       originalFileName = "$id.jpg",
-      localDateTime = "2026-01-01T00:00:00Z",
+      localDateTime = dateOf(id),
     )
 
   @Test
@@ -138,14 +147,14 @@ class AssetDetailScreenTest {
     val viewModel = AssetDetailViewModel(repository, "a1", noSiblings)
 
     composeRule.setContent { AssetDetailScreen(viewModel = viewModel, onNavigateToSettings = {}) }
-    waitForContentDescription("a1.jpg")
+    waitForContentDescription(nameOf("a1"))
 
-    composeRule.onNodeWithContentDescription("a1.jpg").performTouchInput { swipeLeft() }
-    waitForText("♡")
+    composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { swipeLeft() }
+    waitForText(string(R.string.photo_add_favorite))
 
-    composeRule.onNodeWithText("♡").performClick()
+    composeRule.onNodeWithText(string(R.string.photo_add_favorite)).performClick()
 
-    waitForText("♥")
+    waitForText(string(R.string.photo_remove_favorite))
     server.takeRequest() // GET /assets/a1
     val putRequest = server.takeRequest()
     assertEquals("PUT", putRequest.method)
@@ -181,11 +190,11 @@ class AssetDetailScreenTest {
     val viewModel = AssetDetailViewModel(repository, "a1", fetch)
 
     composeRule.setContent { AssetDetailScreen(viewModel = viewModel, onNavigateToSettings = {}) }
-    waitForContentDescription("a1.jpg")
+    waitForContentDescription(nameOf("a1"))
 
-    composeRule.onNodeWithContentDescription("a1.jpg").performTouchInput { swipeUp() }
+    composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { swipeUp() }
 
-    waitForContentDescription("a2.jpg")
+    waitForContentDescription(nameOf("a2"))
   }
 
   @Test
@@ -197,11 +206,11 @@ class AssetDetailScreenTest {
     val viewModel = AssetDetailViewModel(repository, "a1", fetch)
 
     composeRule.setContent { AssetDetailScreen(viewModel = viewModel, onNavigateToSettings = {}) }
-    waitForContentDescription("a1.jpg")
+    waitForContentDescription(nameOf("a1"))
 
-    composeRule.onNodeWithContentDescription("a1.jpg").performTouchInput { swipeDown() }
+    composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { swipeDown() }
 
-    waitForContentDescription("a1.jpg")
+    waitForContentDescription(nameOf("a1"))
   }
 
   @Test
@@ -222,9 +231,9 @@ class AssetDetailScreenTest {
     val viewModel = AssetDetailViewModel(repository, "a1", fetch)
 
     composeRule.setContent { AssetDetailScreen(viewModel = viewModel, onNavigateToSettings = {}) }
-    waitForContentDescription("a1.jpg")
+    waitForContentDescription(nameOf("a1"))
 
-    composeRule.onNodeWithContentDescription("a1.jpg").performTouchInput { swipeLeft() }
+    composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { swipeLeft() }
 
     waitForText("Fujifilm X-T5")
   }
@@ -240,7 +249,7 @@ class AssetDetailScreenTest {
     val viewModel = AssetDetailViewModel(repository, "a1", fetch)
 
     composeRule.setContent { AssetDetailScreen(viewModel = viewModel, onNavigateToSettings = {}) }
-    waitForContentDescription("a1.jpg")
+    waitForContentDescription(nameOf("a1"))
 
     assertEquals(1, fetchCalls)
   }
@@ -254,17 +263,17 @@ class AssetDetailScreenTest {
     val viewModel = AssetDetailViewModel(repository, "a1", fetch)
 
     composeRule.setContent { AssetDetailScreen(viewModel = viewModel, onNavigateToSettings = {}) }
-    waitForContentDescription("a1.jpg")
+    waitForContentDescription(nameOf("a1"))
 
     // Zoomed in: a single-finger swipe up should pan the photo, not advance to the next one.
-    composeRule.onNodeWithContentDescription("a1.jpg").performTouchInput { doubleClick() }
-    composeRule.onNodeWithContentDescription("a1.jpg").performTouchInput { swipeUp() }
-    waitForContentDescription("a1.jpg")
+    composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { doubleClick() }
+    composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { swipeUp() }
+    waitForContentDescription(nameOf("a1"))
 
     // Double-tapping again zooms back to 1x, so the same swipe now advances to the next photo.
-    composeRule.onNodeWithContentDescription("a1.jpg").performTouchInput { doubleClick() }
-    composeRule.onNodeWithContentDescription("a1.jpg").performTouchInput { swipeUp() }
-    waitForContentDescription("a2.jpg")
+    composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { doubleClick() }
+    composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { swipeUp() }
+    waitForContentDescription(nameOf("a2"))
   }
 
   @Test
@@ -276,10 +285,10 @@ class AssetDetailScreenTest {
     val viewModel = AssetDetailViewModel(repository, "a1", fetch)
 
     composeRule.setContent { AssetDetailScreen(viewModel = viewModel, onNavigateToSettings = {}) }
-    waitForContentDescription("a1.jpg")
+    waitForContentDescription(nameOf("a1"))
 
     // Two-finger pinch-out: start close together at the center, spread apart to zoom in.
-    composeRule.onNodeWithContentDescription("a1.jpg").performTouchInput {
+    composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput {
       pinch(
         start0 = center - Offset(20f, 0f),
         end0 = center - Offset(150f, 0f),
@@ -289,9 +298,104 @@ class AssetDetailScreenTest {
     }
 
     // Now zoomed in: a single-finger swipe up should pan the photo, not advance to the next one.
-    composeRule.onNodeWithContentDescription("a1.jpg").performTouchInput { swipeUp() }
+    composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { swipeUp() }
 
-    waitForContentDescription("a1.jpg")
+    waitForContentDescription(nameOf("a1"))
+  }
+
+  private fun showPhotos(vararg ids: String): AssetDetailViewModel {
+    val viewModel = viewModelFor(*ids.map(::asset).toTypedArray())
+    composeRule.setContent { AssetDetailScreen(viewModel = viewModel, onNavigateToSettings = {}) }
+    waitForContentDescription(nameOf("a1"))
+    return viewModel
+  }
+
+  @Test
+  fun `dragging a zoomed photo to the left does not open its details`() {
+    showPhotos("a1")
+
+    composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { doubleClick() }
+    composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { swipeLeft() }
+    composeRule.waitForIdle()
+
+    composeRule.onNodeWithText(string(R.string.photo_add_favorite)).assertDoesNotExist()
+  }
+
+  @Test
+  fun `the crown still turns the page after a swipe to the details that was let go early`() {
+    val viewModel = showPhotos("a1", "a2")
+
+    composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput {
+      swipeLeft(startX = centerX, endX = centerX - width * 0.3f, durationMillis = 500)
+    }
+    composeRule.waitForIdle()
+    @OptIn(ExperimentalTestApi::class)
+    composeRule.onRoot().performRotaryScrollInput { rotateToScrollVertically(height.toFloat()) }
+
+    composeRule.waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) {
+      (viewModel.uiState.value as AssetDetailUiState.Loaded).asset.id == "a2"
+    }
+  }
+
+  @Test
+  fun `the back button closes the details and stays on the photo`() {
+    lateinit var back: OnBackPressedDispatcher
+    val viewModel = viewModelFor(asset("a1"))
+    composeRule.setContent {
+      back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+      AssetDetailScreen(viewModel = viewModel, onNavigateToSettings = {})
+    }
+    waitForContentDescription(nameOf("a1"))
+    composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { swipeLeft() }
+    waitForText(string(R.string.photo_add_favorite))
+
+    composeRule.runOnIdle { back.onBackPressed() }
+    composeRule.waitForIdle()
+
+    composeRule.onNodeWithText(string(R.string.photo_add_favorite)).assertDoesNotExist()
+    composeRule.onNodeWithContentDescription(nameOf("a1")).assertExists()
+  }
+
+  // Opens a1 alone, with a list still to come.
+  private fun showFirstPhoto(fetch: suspend (Int?) -> ImmichResult<TimelinePage>) {
+    val shown = TimelineUiState.Loaded(listOf(asset("a1")), nextPage = 1)
+    server.enqueue(MockResponse().setBody(assetJson()))
+    val viewModel = AssetDetailViewModel(repository, "a1", fetch, shown)
+    composeRule.setContent { AssetDetailScreen(viewModel = viewModel, onNavigateToSettings = {}) }
+    waitForContentDescription(nameOf("a1"))
+  }
+
+  @Test
+  fun `a list that failed to load can be asked for again, and goes on after the photo`() {
+    var result: ImmichResult<TimelinePage> = ImmichResult.Failure(ImmichError.Offline)
+    showFirstPhoto { result }
+    composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { swipeUp() }
+    waitForText(string(R.string.timeline_load_more_failed))
+
+    result = ImmichResult.Success(TimelinePage(listOf(asset("a3"), asset("a1"), asset("a2")), null))
+    composeRule.onNodeWithText(string(R.string.timeline_load_more_failed)).performClick()
+    waitForContentDescription(nameOf("a2"))
+    server.enqueue(MockResponse().setBody(""))
+    composeRule.onNodeWithContentDescription(string(R.string.photo_add_favorite)).performClick()
+    composeRule.waitForIdle()
+
+    val favorite = generateSequence { server.takeRequest() }.first { it.method == "PUT" }
+    assertEquals("/api/assets/a2", favorite.path)
+  }
+
+  @Test
+  fun `newer photos that arrive while the details are open leave them on the same photo`() {
+    val page = CompletableDeferred<ImmichResult<TimelinePage>>()
+    showFirstPhoto { page.await() }
+    composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { swipeLeft() }
+    val date = formatTakenAt(ApplicationProvider.getApplicationContext(), dateOf("a1"))
+    waitForText(date)
+
+    page.complete(ImmichResult.Success(TimelinePage(listOf(asset("a3"), asset("a1")), null)))
+    composeRule.waitForIdle()
+
+    composeRule.onNodeWithText(date).assertExists()
+    composeRule.onNodeWithText(string(R.string.photo_add_favorite)).assertExists()
   }
 
   private fun previewUrl(id: String) = thumbnailUrl(id, AssetThumbnailSize.PREVIEW)
@@ -352,7 +456,7 @@ class AssetDetailScreenTest {
 
     composeRule.setContent { AssetDetailScreen(viewModel = viewModel, onNavigateToSettings = {}) }
     waitForFetch(previewUrl("a2"))
-    composeRule.onNodeWithContentDescription("a1.jpg").performTouchInput { swipeUp() }
+    composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { swipeUp() }
 
     waitForFetch(previewUrl("a3"))
   }

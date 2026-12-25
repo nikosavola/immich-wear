@@ -2,26 +2,29 @@ package fi.nikosavola.immichwear.ui.detail
 
 import android.content.Context
 import android.text.format.DateUtils
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.text.style.TextAlign
-import androidx.wear.compose.material3.Text
+import fi.nikosavola.immichwear.data.api.dto.AssetDto
 import fi.nikosavola.immichwear.data.api.dto.ExifInfoDto
+import fi.nikosavola.immichwear.ui.breakable
 import java.time.LocalDateTime
-import java.time.OffsetDateTime
 import java.time.Year
 import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.util.Formatter
 
-@Composable
-fun ExifDetails(exif: ExifInfoDto) {
-  formatDimensions(exif)?.let { Text(text = it, textAlign = TextAlign.Center) }
-  formatCamera(exif)?.let { Text(text = it, textAlign = TextAlign.Center) }
-  exif.lensModel?.let { Text(text = it, textAlign = TextAlign.Center) }
-  formatCameraSettings(exif)?.let { Text(text = it, textAlign = TextAlign.Center) }
-  formatLocation(exif)?.let { Text(text = it, textAlign = TextAlign.Center) }
-  exif.fileSizeInByte?.let { Text(text = formatFileSize(it), textAlign = TextAlign.Center) }
+/** What to list below the date and the place, most wanted first. */
+internal fun photoFacts(asset: AssetDto): List<String> {
+  val exif = asset.exifInfo ?: return listOf(breakable(asset.originalFileName))
+  val size =
+    listOfNotNull(formatDimensions(exif), exif.fileSizeInByte?.let(::formatFileSize))
+      .joinToString(" · ")
+      .ifBlank { null }
+  return listOfNotNull(
+    formatCamera(exif),
+    exif.lensModel,
+    formatCameraSettings(exif),
+    size,
+    breakable(asset.originalFileName),
+  )
 }
 
 private fun formatDimensions(exif: ExifInfoDto): String? {
@@ -54,18 +57,6 @@ private fun formatFileSize(bytes: Long): String {
   val mb = kb / BYTES_PER_KB
   return if (mb >= 1) "%.1f MB".format(mb) else "%.0f KB".format(kb)
 }
-
-private val DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("MMM d, yyyy HH:mm")
-
-// A malformed/unexpected date string is a plain server-response boundary condition, not a bug -
-// falling back to the raw string is the correct, deliberate behavior here.
-@Suppress("SwallowedException")
-fun formatLocalDateTime(raw: String): String =
-  try {
-    OffsetDateTime.parse(raw).format(DATE_TIME_FORMATTER)
-  } catch (e: DateTimeParseException) {
-    raw
-  }
 
 private const val LOCAL_DATE_TIME_LENGTH = "2026-01-01T00:00:00".length
 

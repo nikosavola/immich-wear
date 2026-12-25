@@ -35,8 +35,13 @@
     <string name="favorites_empty">No favorites yet.</string>
     <string name="photo_name">Photo, %1$s</string>
     <string name="video_name">Video, %1$s</string>
+    <string name="photo_show_buttons">Show date and buttons</string>
+    <string name="photo_details">Details</string>
+    <string name="photo_add_favorite">Add to favorites</string>
+    <string name="photo_remove_favorite">Remove from favorites</string>
+    <string name="photo_not_loaded">Can\'t load this photo</string>
 
-    <string name="asset_detail_video_unsupported">Video playback isn\'t supported here.</string>
+    <string name="asset_detail_video_unsupported">Videos don\'t play here</string>
 
     <string name="albums_title">Albums</string>
     <string name="albums_empty">No albums yet.</string>

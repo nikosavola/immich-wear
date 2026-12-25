@@ -1,7 +1,10 @@
 package fi.nikosavola.immichwear.ui.detail
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import fi.nikosavola.immichwear.data.FakeApiKeyCipher
+import fi.nikosavola.immichwear.data.ImmichError
 import fi.nikosavola.immichwear.data.ImmichRepository
 import fi.nikosavola.immichwear.data.ImmichResult
 import fi.nikosavola.immichwear.data.SettingsStore
@@ -9,12 +12,15 @@ import fi.nikosavola.immichwear.data.TimelinePage
 import fi.nikosavola.immichwear.data.api.createImmichClients
 import fi.nikosavola.immichwear.data.api.dto.AssetDto
 import fi.nikosavola.immichwear.data.api.dto.AssetTypeEnum
+import fi.nikosavola.immichwear.ui.timeline.TimelineUiState
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
@@ -26,6 +32,7 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -34,6 +41,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 private const val TIMEOUT_MS = 5_000L
+private const val POLL_MS = 10L
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AssetDetailViewModelTest {
@@ -46,6 +54,10 @@ class AssetDetailViewModelTest {
   private val assetGate = CountDownLatch(1)
   private val assetRequestArrived = CountDownLatch(1)
   private val assetGets = AtomicInteger()
+
+  // Open unless a test closes it to keep PUT /assets/a1 (the favorite) in flight.
+  private var favoriteGate = CountDownLatch(0)
+  private val favoriteRequestArrived = CountDownLatch(1)
   private var assetResponse = { MockResponse().setBody(exifJson(isFavorite = false)) }
 
   @Before
@@ -62,7 +74,12 @@ class AssetDetailViewModelTest {
               assetGate.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)
               assetResponse()
             }
+            request.method == "GET" && request.path == "/api/assets/a2" -> {
+              MockResponse().setBody(exifJson(isFavorite = false).replace("a1", "a2"))
+            }
             request.method == "PUT" && request.path == "/api/assets/a1" -> {
+              favoriteRequestArrived.countDown()
+              favoriteGate.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)
               MockResponse().setBody("")
             }
             else -> {
@@ -93,6 +110,7 @@ class AssetDetailViewModelTest {
   @After
   fun tearDown() {
     assetGate.countDown()
+    favoriteGate.countDown()
     server.shutdown()
     Dispatchers.resetMain()
   }
@@ -164,7 +182,173 @@ class AssetDetailViewModelTest {
     val merged = viewModel.awaitLoaded { it.assets[1].exifInfo != null }
     assertEquals(2, merged.currentIndex)
     assertNull(merged.assets[0].exifInfo)
-    assertNull(merged.assets[2].exifInfo)
+  }
+
+  @Test
+  fun `a photo that is swiped to gets its details too`() = runBlocking {
+    assetGate.countDown()
+    val viewModel = viewModel { page("a1", "a2") }
+    viewModel.awaitLoaded()
+
+    viewModel.onPageSettled(1).join()
+
+    val state = viewModel.awaitLoaded { it.assets[1].exifInfo != null }
+    assertEquals("a2", state.asset.id)
+  }
+
+  @Test
+  fun `the viewer opens at any depth of the list it came from without fetching it again`() =
+    runBlocking {
+      val shown = TimelineUiState.Loaded(List(40) { asset("a$it") }, nextPage = 3)
+      val viewModel = AssetDetailViewModel(repository, "a35", { error("fetched page $it") }, shown)
+
+      val state = viewModel.awaitLoaded()
+
+      assertEquals(35, state.currentIndex)
+      assertEquals(40, state.assets.size)
+      assertEquals(3, state.nextPage)
+    }
+
+  @Test
+  fun `a failed next page is asked for again at the next photo`() = runBlocking {
+    val pages = mutableListOf<Int?>()
+    val shown = TimelineUiState.Loaded(List(3) { asset("a$it") }, nextPage = 2)
+    val fetch: suspend (Int?) -> ImmichResult<TimelinePage> = {
+      pages += it
+      if (pages.size == 1) ImmichResult.Failure(ImmichError.Offline) else page("a7")
+    }
+    val viewModel = AssetDetailViewModel(repository, "a0", fetch, shown)
+    viewModel.awaitLoaded()
+
+    viewModel.onPageSettled(0).join()
+    viewModel.onPageSettled(1).join()
+
+    assertEquals(listOf<Int?>(2, 2), pages)
+    assertEquals("a7", viewModel.awaitLoaded().assets.last().id)
+  }
+
+  @Test
+  fun `a failed next page can be tried again without leaving the photo`() = runBlocking {
+    val results = ArrayDeque(listOf(ImmichResult.Failure(ImmichError.Offline), page("a7")))
+    val shown = TimelineUiState.Loaded(listOf(asset("a1")), nextPage = 2)
+    val viewModel = AssetDetailViewModel(repository, "a1", { results.removeFirst() }, shown)
+
+    viewModel.onPageSettled(0).join()
+    assertTrue(viewModel.awaitLoaded().loadMoreFailed)
+    viewModel.loadMore().join()
+
+    val state = viewModel.awaitLoaded()
+    assertFalse(state.loadMoreFailed)
+    assertEquals(listOf("a1", "a7"), state.assets.map { it.id })
+  }
+
+  @Test
+  fun `photos newer than the opened one go before it`() = runBlocking {
+    val shown = TimelineUiState.Loaded(listOf(asset("a1")), nextPage = 1)
+    val viewModel = AssetDetailViewModel(repository, "a1", { page("a3", "a1", "a0") }, shown)
+
+    viewModel.onPageSettled(0).join()
+
+    val state = viewModel.awaitLoaded()
+    assertEquals(listOf("a3", "a1", "a0"), state.assets.map { it.id })
+    assertEquals("a1", state.asset.id)
+  }
+
+  @Test
+  fun `cached photos are followed by the live ones once the server answers`() = runBlocking {
+    val results = ArrayDeque(listOf(page("a1", "a0").copy(fromCache = true), page("a3", "a1")))
+    val shown = TimelineUiState.Loaded(listOf(asset("a1")), nextPage = 1)
+    val viewModel = AssetDetailViewModel(repository, "a1", { results.removeFirst() }, shown)
+
+    viewModel.onPageSettled(0).join()
+    val cached = viewModel.awaitLoaded()
+    assertEquals(listOf("a1", "a0"), cached.assets.map { it.id })
+    assertTrue(cached.loadMoreFailed)
+    viewModel.onPageSettled(1).join()
+
+    val live = viewModel.awaitLoaded()
+    assertEquals(listOf("a3", "a1", "a0"), live.assets.map { it.id })
+    assertEquals("a0", live.asset.id)
+    assertNull(live.nextPage)
+  }
+
+  @Test
+  fun `older cached photos don't follow a photo that the cache lacks`() = runBlocking {
+    val shown = TimelineUiState.Loaded(listOf(asset("a1")), nextPage = 1)
+    val fetch: suspend (Int?) -> ImmichResult<TimelinePage> = { page("a0").copy(fromCache = true) }
+    val viewModel = AssetDetailViewModel(repository, "a1", fetch, shown)
+
+    viewModel.onPageSettled(0).join()
+
+    val state = viewModel.awaitLoaded()
+    assertEquals(listOf("a1"), state.assets.map { it.id })
+    assertTrue(state.loadMoreFailed)
+    assertEquals(1, state.nextPage)
+  }
+
+  @Test
+  fun `a list opened from the cache asks the server for the rest`() = runBlocking {
+    val shown = TimelineUiState.Loaded(listOf(asset("a1")), nextPage = null, isFromCache = true)
+    val viewModel = AssetDetailViewModel(repository, "a1", { page("a1", "a0") }, shown)
+
+    viewModel.onPageSettled(0).join()
+
+    assertEquals(listOf("a1", "a0"), viewModel.awaitLoaded().assets.map { it.id })
+  }
+
+  @Test
+  fun `the viewer comes back to the photo it was left at, not to its place`() = runBlocking {
+    val savedState = SavedStateHandle()
+    val before =
+      AssetDetailViewModel(repository, "a1", { page("a1", "a2") }, savedState = savedState)
+    before.awaitLoaded()
+    before.onPageSettled(1).join()
+
+    val newerPhotoFirst = page("a3", "a1", "a2")
+    val after = AssetDetailViewModel(repository, "a1", { newerPhotoFirst }, savedState = savedState)
+
+    assertEquals("a2", after.awaitLoaded().asset.id)
+  }
+
+  @Test
+  fun `a photo opened again from the same list shows the favorite set before`() = runBlocking {
+    val shown = TimelineUiState.Loaded(listOf(asset("a1")), nextPage = null)
+    val noPages: suspend (Int?) -> ImmichResult<TimelinePage> = { error("fetched page $it") }
+    val first = AssetDetailViewModel(repository, "a1", noPages, shown)
+    first.toggleFavorite().join()
+
+    val second = AssetDetailViewModel(repository, "a1", noPages, shown)
+
+    assertTrue(second.awaitLoaded().asset.isFavorite)
+  }
+
+  @Test
+  fun `a favorite is still set when the viewer closes right after the tap`() = runBlocking {
+    favoriteGate = CountDownLatch(1)
+    val viewModel = viewModel()
+    viewModel.awaitLoaded()
+
+    viewModel.toggleFavorite()
+    assertTrue(favoriteRequestArrived.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
+    viewModel.viewModelScope.cancel()
+    favoriteGate.countDown()
+
+    withTimeout(TIMEOUT_MS) {
+      while (!repository.withFavoriteChange(asset("a1")).isFavorite) delay(POLL_MS)
+    }
+  }
+
+  @Test
+  fun `photos that moved up when a favorite was removed are not skipped`() = runBlocking {
+    val favorites = listOf(asset("a1").copy(isFavorite = true), asset("a2"))
+    val pages = mapOf(1 to page("a2", "a3"), 2 to page("a4"))
+    val shown = TimelineUiState.Loaded(favorites, nextPage = 2)
+    val viewModel = AssetDetailViewModel(repository, "a1", { pages.getValue(it!!) }, shown)
+
+    viewModel.toggleFavorite().join()
+    viewModel.onPageSettled(1).join()
+
+    assertEquals(listOf("a1", "a2", "a3", "a4"), viewModel.awaitLoaded().assets.map { it.id })
   }
 
   @Test
@@ -211,9 +395,7 @@ class AssetDetailViewModelTest {
   fun `a failed single fetch with no usable list is an error`() = runBlocking {
     assetGate.countDown()
     assetResponse = { MockResponse().setResponseCode(500) }
-    val viewModel = viewModel {
-      ImmichResult.Failure(fi.nikosavola.immichwear.data.ImmichError.NotConfigured)
-    }
+    val viewModel = viewModel { ImmichResult.Failure(ImmichError.NotConfigured) }
 
     val state =
       withTimeout(TIMEOUT_MS) { viewModel.uiState.first { it is AssetDetailUiState.Error } }
