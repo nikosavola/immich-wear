@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -129,7 +130,7 @@ class SettingsScreenTest {
     composeRule.onNodeWithText(string(R.string.settings_connect_button)).performClick()
 
     waitForText(string(R.string.settings_connect_success))
-    waitForText(string(R.string.settings_signed_in_account, EMAIL))
+    waitForText(string(R.string.settings_signed_in))
   }
 
   @Test
@@ -159,12 +160,14 @@ class SettingsScreenTest {
     }
     val viewModel = SettingsViewModel(repository, settingsStore)
     composeRule.setContent { SettingsScreen(viewModel = viewModel) }
-    waitForText(string(R.string.settings_signed_in_account, EMAIL))
+    waitForText(string(R.string.settings_signed_in))
 
     composeRule.onNodeWithText(string(R.string.settings_sign_out_button)).performClick()
     waitForText(string(R.string.settings_sign_out_confirm_message))
 
-    composeRule.onNodeWithText(string(R.string.settings_sign_out_button)).performClick()
+    composeRule
+      .onNodeWithContentDescription(string(R.string.settings_sign_out_button))
+      .performClick()
 
     waitForText(string(R.string.settings_server_url_label))
   }
@@ -183,7 +186,7 @@ class SettingsScreenTest {
       settingsStore.setEmail(EMAIL)
     }
 
-    waitForText(string(R.string.settings_signed_in_account, EMAIL))
+    waitForText(string(R.string.settings_signed_in))
   }
 
   @Test
@@ -216,13 +219,13 @@ class SettingsScreenTest {
     }
     val viewModel = SettingsViewModel(repository, settingsStore)
     composeRule.setContent { SettingsScreen(viewModel = viewModel) }
-    waitForText(string(R.string.settings_signed_in_account, EMAIL))
+    waitForText(string(R.string.settings_signed_in))
 
     composeRule.onNodeWithText(string(R.string.settings_sign_out_button)).performClick()
     waitForText(string(R.string.settings_sign_out_confirm_message))
 
-    composeRule.onNodeWithText(string(R.string.cancel_button)).performClick()
+    composeRule.onNodeWithContentDescription("Dismiss").performClick()
 
-    waitForText(string(R.string.settings_signed_in_account, EMAIL))
+    waitForText(string(R.string.settings_signed_in))
   }
 }

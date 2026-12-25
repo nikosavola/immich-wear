@@ -4,7 +4,6 @@
     <string name="loading">Loading&#8230;</string>
     <string name="retry_button">Retry</string>
     <string name="go_to_settings_button">Go to Settings</string>
-    <string name="cancel_button">Cancel</string>
     <string name="asset_grid_offline_cached">Offline - showing saved photos. Tap to retry.</string>
 
     <string name="settings_title">Settings</string>
@@ -16,7 +15,7 @@
     <string name="settings_connecting">Connecting&#8230;</string>
     <string name="settings_sign_out_button">Sign out</string>
     <string name="settings_sign_out_confirm_message">Sign out of Immich?</string>
-    <string name="settings_signed_in_account">Signed in as %1$s</string>
+    <string name="settings_signed_in">Signed in as</string>
     <string name="settings_connect_success">Connected</string>
     <string name="settings_connect_failed">Couldn\'t connect</string>
 
@@ -34,6 +33,7 @@
 
     <string name="favorites_title">Favorites</string>
     <string name="favorites_empty">No favorites yet.</string>
+
     <string name="photo_name">Photo, %1$s</string>
     <string name="video_name">Video, %1$s</string>
     <string name="photo_show_buttons">Show date and buttons</string>
@@ -41,7 +41,6 @@
     <string name="photo_add_favorite">Add to favorites</string>
     <string name="photo_remove_favorite">Remove from favorites</string>
     <string name="photo_not_loaded">Can\'t load this photo</string>
-
     <string name="asset_detail_video_unsupported">Videos don\'t play here</string>
 
     <string name="albums_title">Albums</string>

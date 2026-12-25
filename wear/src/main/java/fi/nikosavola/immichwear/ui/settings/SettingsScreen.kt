@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,7 +24,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.password
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -31,15 +35,19 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.wear.compose.material3.AlertDialog
+import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.Button
-import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.FilledTonalButton
+import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.IconButtonDefaults
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import fi.nikosavola.immichwear.BuildConfig
 import fi.nikosavola.immichwear.R
+import fi.nikosavola.immichwear.ui.breakable
 import fi.nikosavola.immichwear.ui.errorMessage
 
 // Wear OS Play Store quality guidelines direct against typing credentials on a watch; the
@@ -49,8 +57,14 @@ private const val SUPPORTS_DIRECT_WATCH_LOGIN = BuildConfig.SUPPORTS_DIRECT_WATC
 
 private val MIN_TOUCH_TARGET = 48.dp
 
+private val RESULT_ICON_SIZE = 48.dp
+
+// Keeps the last button above where the round edge would cut its corners.
+private val LAST_ROW_CLEARANCE = 24.dp
+
 private val FIELD_GROUP_SPACING = 16.dp
 private val FIELD_HORIZONTAL_PADDING = 8.dp
+private val FIELD_TEXT_PADDING = 12.dp
 
 @Composable
 fun SettingsScreen(
@@ -66,9 +80,16 @@ fun SettingsScreen(
   var serverUrlInput by rememberSaveable { mutableStateOf("") }
   var apiKeyInput by rememberSaveable { mutableStateOf("") }
 
+  // Signing in or out swaps the whole content, which starts at its top.
+  LaunchedEffect(uiState::class) { scrollState.scrollTo(0) }
+
   ScreenScaffold(scrollState = scrollState) { contentPadding ->
     Column(
-      modifier = Modifier.fillMaxSize().verticalScroll(scrollState).padding(contentPadding),
+      modifier =
+        Modifier.fillMaxSize()
+          .verticalScroll(scrollState)
+          .padding(contentPadding)
+          .padding(bottom = LAST_ROW_CLEARANCE),
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.spacedBy(FIELD_GROUP_SPACING, Alignment.CenterVertically),
     ) {
@@ -84,7 +105,7 @@ fun SettingsScreen(
           ConnectResultContent(success = state.success)
         }
         is SettingsUiState.SignedIn -> {
-          SignedInContent(state = state, onSignOut = viewModel::signOut)
+          SignedInContent(state, onSignOut = viewModel::signOut)
         }
         is SettingsUiState.SignedOut -> {
           SignedOutContent(
@@ -103,7 +124,10 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SignedInContent(state: SettingsUiState.SignedIn, onSignOut: () -> Unit) {
+private fun SignedInContent(
+  state: SettingsUiState.SignedIn,
+  onSignOut: () -> Unit,
+) {
   var confirmingSignOut by remember { mutableStateOf(false) }
 
   Column(
@@ -113,9 +137,15 @@ private fun SignedInContent(state: SettingsUiState.SignedIn, onSignOut: () -> Un
     val email = state.email
     if (email != null && email.isNotBlank()) {
       Text(
-        text = stringResource(R.string.settings_signed_in_account, email),
+        text = stringResource(R.string.settings_signed_in),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      Text(
+        text = breakable(email),
         style = MaterialTheme.typography.titleMedium,
         textAlign = TextAlign.Center,
+        modifier = Modifier.padding(horizontal = 16.dp),
       )
     }
     Text(
@@ -123,35 +153,30 @@ private fun SignedInContent(state: SettingsUiState.SignedIn, onSignOut: () -> Un
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
       textAlign = TextAlign.Center,
+      modifier = Modifier.padding(horizontal = 16.dp),
     )
   }
-  if (confirmingSignOut) {
-    Text(
-      text = stringResource(R.string.settings_sign_out_confirm_message),
-      style = MaterialTheme.typography.bodyMedium,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-      textAlign = TextAlign.Center,
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-    )
-    FilledTonalButton(onClick = { confirmingSignOut = false }, modifier = Modifier.fillMaxWidth()) {
-      Text(text = stringResource(R.string.cancel_button))
-    }
-    Button(
-      onClick = onSignOut,
-      modifier = Modifier.fillMaxWidth(),
-      colors =
-        ButtonDefaults.buttonColors(
-          containerColor = MaterialTheme.colorScheme.errorContainer,
-          contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        ),
-    ) {
-      Text(text = stringResource(R.string.settings_sign_out_button))
-    }
-  } else {
-    Button(onClick = { confirmingSignOut = true }, modifier = Modifier.fillMaxWidth()) {
-      Text(text = stringResource(R.string.settings_sign_out_button))
-    }
+  FilledTonalButton(onClick = { confirmingSignOut = true }, modifier = Modifier.fillMaxWidth()) {
+    Text(text = stringResource(R.string.settings_sign_out_button))
   }
+  AlertDialog(
+    visible = confirmingSignOut,
+    onDismissRequest = { confirmingSignOut = false },
+    title = { Text(text = stringResource(R.string.settings_sign_out_confirm_message)) },
+    confirmButton = {
+      val label = stringResource(R.string.settings_sign_out_button)
+      AlertDialogDefaults.ConfirmButton(
+        onClick = onSignOut,
+        colors =
+          IconButtonDefaults.filledIconButtonColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+          ),
+      ) {
+        Icon(painter = painterResource(R.drawable.ic_check), contentDescription = label)
+      }
+    },
+  )
 }
 
 // A brief, wordless-ish confirmation after Connect resolves, before the screen moves on by itself
@@ -164,10 +189,11 @@ private fun ConnectResultContent(success: Boolean) {
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
-    Text(
-      text = if (success) "✓" else "✕",
-      style = MaterialTheme.typography.displayLarge,
-      color = if (success) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+    Icon(
+      painter = painterResource(if (success) R.drawable.ic_check else R.drawable.ic_close),
+      contentDescription = null,
+      tint = if (success) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+      modifier = Modifier.size(RESULT_ICON_SIZE),
     )
     Text(
       text =
@@ -263,6 +289,7 @@ private fun LabeledSettingsField(
       text = label,
       style = MaterialTheme.typography.labelMedium,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.padding(horizontal = FIELD_TEXT_PADDING),
     )
     // The outer Box (not the BasicTextField itself) owns the min-height: BasicTextField has no
     // decorationBox here, so it top-aligns its content rather than centering it in extra height.
@@ -274,10 +301,13 @@ private fun LabeledSettingsField(
           .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small),
       contentAlignment = Alignment.CenterStart,
     ) {
-      var fieldModifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
-      if (isPassword) {
-        fieldModifier = fieldModifier.semantics { password() }
-      }
+      val fieldModifier =
+        Modifier.fillMaxWidth()
+          .padding(horizontal = FIELD_TEXT_PADDING, vertical = 10.dp)
+          .semantics {
+            contentDescription = label
+            if (isPassword) password()
+          }
       BasicTextField(
         value = value,
         onValueChange = onValueChange,
