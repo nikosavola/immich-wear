@@ -1,0 +1,319 @@
+package fi.nikosavola.immichwear.ux
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.core.app.ApplicationProvider
+import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
+import fi.nikosavola.immichwear.TestImmichApp
+import fi.nikosavola.immichwear.data.api.dto.AssetDto
+import fi.nikosavola.immichwear.ui.MainActivity
+import fi.nikosavola.immichwear.ui.detail.formatTakenAt
+import java.io.File
+import java.time.LocalDate
+import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.ExternalResource
+import org.junit.runner.RunWith
+import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+private const val QUIET_ROUNDS = 4
+private const val QUIET_MILLIS = 25L
+private const val PAST_THE_CACHE = 9
+private const val CAPTION_GONE_MILLIS = 6_000L
+private const val DOUBLE_TAP_MILLIS = 1_000L
+
+/** Does what people open the app for, and keeps a storyboard and the cost of each task. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(application = TestImmichApp::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class WatchTasksTest(private val screen: String, private val font: Float) {
+  private lateinit var server: DemoServer
+
+  // The size and the account have to be set before the activity starts.
+  @get:Rule(order = 0)
+  val environment =
+    object : ExternalResource() {
+      @OptIn(DelicateCoilApi::class)
+      override fun before() {
+        RuntimeEnvironment.setQualifiers(screen)
+        RuntimeEnvironment.setFontScale(font)
+        server = DemoServer()
+        val container = ApplicationProvider.getApplicationContext<TestImmichApp>().appContainer
+        SingletonImageLoader.setUnsafe(
+          container.imageLoader.newBuilder().components { add(server.photos) }.build()
+        )
+        runBlocking {
+          container.settingsStore.setServerUrl(server.url)
+          container.settingsStore.setApiKey(DEMO_KEY)
+          container.settingsStore.setEmail(DEMO_EMAIL)
+        }
+      }
+
+      override fun after() = server.stop()
+    }
+
+  @get:Rule(order = 1) val rule = createAndroidComposeRule<MainActivity>()
+
+  private val name = "${screen.substringBefore("-")}-font$font"
+  private val journey by lazy { Journey(rule, File("build/journeys/$name"), ::settle) }
+
+  // Waits until the app asks the server for nothing more, which Compose doesn't know about.
+  private fun settle() {
+    var quietRounds = 0
+    var before: Int? = null
+    while (quietRounds < QUIET_ROUNDS) {
+      rule.waitForIdle()
+      Thread.sleep(QUIET_MILLIS)
+      val answered = server.answered
+      if (answered != null && answered == before) quietRounds++ else quietRounds = 0
+      before = answered
+    }
+    rule.waitForIdle()
+  }
+
+  private fun openApp() {
+    journey.await(Regex("Latest photo"))
+    settle()
+  }
+
+  private fun nameOf(photo: AssetDto) =
+    Regex(Regex.escape(formatTakenAt(rule.activity, photo.localDateTime)))
+
+  private fun swipeUp() {
+    journey.swipe("swipe up", from = Offset(0.5f, 0.75f), to = Offset(0.5f, 0.2f))
+    settle()
+  }
+
+  // Swipes on and makes sure that [next] is the photo on screen.
+  private fun nextPhoto(next: AssetDto) {
+    swipeUp()
+    assertShows(next)
+  }
+
+  private fun assertShows(photo: AssetDto) {
+    val shown = shownNodes().filter { !it.boundsInRoot.isEmpty }.mapNotNull { it.spokenLabel() }
+    val photos = shown.filter { it.startsWith("Photo,") || it.startsWith("Video,") }
+    assertTrue("$photos", nameOf(photo).containsMatchIn(photos.single()))
+  }
+
+  private fun shownNodes() = rule.onRoot().fetchSemanticsNode().tree()
+
+  @Test
+  fun `look at the latest photo and the one before it`() {
+    openApp()
+    journey.tap(Regex("Latest photo"))
+    nextPhoto(server.library[1])
+    journey.finish("latest-photos")
+  }
+
+  @Test
+  fun `find a photo from two weeks ago`() {
+    openApp()
+    journey.tap(Regex("All photos"))
+    settle()
+    val index =
+      server.library.indexOfFirst { it.localDateTime < LocalDate.now().minusDays(14).toString() }
+    journey.tap(nameOf(server.library[index]))
+    nextPhoto(server.library[index + 1])
+    journey.finish("photo-from-two-weeks-ago")
+  }
+
+  @Test
+  fun `favorite the latest photo`() {
+    openApp()
+    journey.tap(Regex("Latest photo"))
+    journey.tap(Regex("Add to favorites"))
+    settle()
+    journey.await(Regex("Remove from favorites"))
+    journey.finish("favorite-latest-photo")
+    assertTrue(server.library.first().id in server.favorites)
+  }
+
+  @Test
+  fun `see the photos of this day years ago`() {
+    openApp()
+    journey.tap(Regex("Memories"))
+    server.memoryPhotos.drop(1).take(3).forEach(::nextPhoto)
+    journey.finish("memories")
+  }
+
+  @Test
+  fun `show an album to someone`() {
+    openApp()
+    journey.tap(Regex("Albums"))
+    settle()
+    journey.tap(Regex("Lapland"))
+    settle()
+    journey.tap(nameOf(server.library[20]))
+    nextPhoto(server.library[21])
+    journey.finish("show-an-album")
+  }
+
+  @Test
+  fun `see where and when a favorite was taken`() {
+    openApp()
+    journey.tap(Regex("Favorites"))
+    settle()
+    journey.tap(nameOf(server.library.first { it.id in server.favorites }))
+    settle()
+    journey.read(Regex("Rovaniemi"))
+    journey.finish("where-and-when")
+  }
+
+  @Test
+  fun `see where the next photo was taken`() {
+    openApp()
+    journey.tap(Regex("Latest photo"))
+    nextPhoto(server.library[1])
+    journey.read(Regex("Rovaniemi"))
+    journey.finish("where-the-next-photo")
+  }
+
+  @Test
+  fun `the server goes down and comes back`() {
+    openApp()
+    server.isDown = true
+    journey.tap(Regex("Albums"))
+    journey.await(Regex("Retry"))
+    server.isDown = false
+    journey.tap(Regex("Retry"))
+    settle()
+    journey.await(Regex("Lapland"))
+    journey.finish("server-down")
+  }
+
+  @Test
+  fun `the server is down while looking at the latest photos`() {
+    openApp()
+    server.isDown = true
+    journey.tap(Regex("Latest photo"))
+    settle()
+    swipeUp()
+    server.isDown = false
+    journey.tap(Regex("Couldn't load more"))
+    settle()
+    assertShows(server.library[1])
+    journey.finish("latest-photos-server-down")
+  }
+
+  @Test
+  fun `memories that arrive late don't move the other rows`() {
+    openApp()
+    val hold = CountDownLatch(1)
+    server.memoriesHold = hold
+    rule.activityRule.scenario.recreate()
+    openApp()
+    val before = controlPlaces()
+    hold.countDown()
+    settle()
+    val after = controlPlaces()
+    assertEquals(before, after.filterKeys { it in before })
+  }
+
+  private fun controlPlaces() =
+    shownNodes()
+      .filter { SemanticsActions.OnClick in it.config }
+      .associate { it.spokenLabel()?.substringBefore(',') to it.boundsInRoot }
+
+  @Test
+  fun `the caption leaves the photo by itself and a tap brings it back`() {
+    openApp()
+    journey.tap(Regex("Latest photo"))
+    settle()
+    journey.await(Regex("Details"))
+    rule.mainClock.advanceTimeBy(CAPTION_GONE_MILLIS)
+    rule.waitForIdle()
+    assertTrue(shownNodes().none { it.spokenLabel() == "Details" })
+    rule.onRoot().performTouchInput { click(center) }
+    rule.mainClock.advanceTimeBy(DOUBLE_TAP_MILLIS)
+    journey.await(Regex("Details"))
+  }
+
+  @Test
+  fun `no screen has text or controls that are cut, small or unnamed`() {
+    val sweep = ScreenSweep(rule, File("build/screen-sweep/$name"), round = true, settle = ::settle)
+    openApp()
+    sweep.walk("home")
+    journey.tap(Regex("Settings"))
+    sweep.walk("settings")
+    journey.back()
+    journey.tap(Regex("Albums"))
+    settle()
+    sweep.walk("albums")
+    journey.tap(Regex("Lapland"))
+    settle()
+    sweep.walk("album")
+    journey.back()
+    journey.back()
+    journey.tap(Regex("Latest photo"))
+    settle()
+    sweep.walk("photo", maxSwipes = 0)
+    journey.tap(Regex("Details"))
+    sweep.walk("details")
+    assertEquals("", sweep.problems.joinToString("\n"))
+  }
+
+  @Test
+  fun `the screens for trouble are as readable as the others`() {
+    val sweep = ScreenSweep(rule, File("build/screen-sweep/$name"), round = true, settle = ::settle)
+    openApp()
+    server.isDown = true
+    journey.tap(Regex("Latest photo"))
+    settle()
+    swipeUp()
+    sweep.walk("no-more-photos", maxSwipes = 0)
+    server.isDown = false
+    journey.back()
+    journey.tap(Regex("All photos"))
+    settle()
+    journey.tap(nameOf(server.library[3]))
+    settle()
+    sweep.walk("video", maxSwipes = 0)
+    server.isDown = true
+    repeat(PAST_THE_CACHE) { swipeUp() }
+    sweep.walk("not-loaded", maxSwipes = 0)
+    journey.back()
+    journey.back()
+    journey.tap(Regex("All photos"))
+    settle()
+    sweep.walk("offline")
+    journey.back()
+    journey.tap(Regex("Albums"))
+    settle()
+    sweep.walk("error")
+    journey.back()
+    journey.tap(Regex("Settings"))
+    journey.tap(Regex("Sign out"))
+    sweep.walk("sign-out")
+    journey.tap(Regex("Sign out"))
+    settle()
+    sweep.walk("sign-in")
+    journey.back()
+    settle()
+    sweep.walk("not-connected")
+    assertEquals("", sweep.problems.joinToString("\n"))
+  }
+
+  companion object {
+    @JvmStatic
+    @ParameterizedRobolectricTestRunner.Parameters(name = "{0}, font {1}")
+    fun sizes() =
+      listOf(
+        arrayOf<Any>("w192dp-h192dp-small-notlong-round-watch-xhdpi", 1f),
+        arrayOf<Any>("w192dp-h192dp-small-notlong-round-watch-xhdpi", 1.3f),
+        arrayOf<Any>("w227dp-h227dp-small-notlong-round-watch-xhdpi", 1f),
+      )
+  }
+}
