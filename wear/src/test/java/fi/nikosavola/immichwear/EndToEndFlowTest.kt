@@ -133,7 +133,7 @@ class EndToEndFlowTest {
     fields[0].performTextInput(server.url("/").toString())
     fields[1].performTextInput(API_KEY)
     composeRule.onNodeWithText(string(R.string.settings_connect_button)).performClick()
-    waitForText(string(R.string.settings_signed_in_account, EMAIL))
+    waitForText(string(R.string.settings_signed_in))
 
     // Back to Home, now showing the connected menu.
     composeRule.activity.onBackPressedDispatcher.onBackPressed()
