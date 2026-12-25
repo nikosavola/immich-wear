@@ -74,10 +74,7 @@ class FavoritesScreenTest {
     server.shutdown()
   }
 
-  private fun connect() = runBlocking {
-    settingsStore.setServerUrl(server.url("/").toString())
-    settingsStore.setApiKey(API_KEY)
-  }
+  private fun connect() = runBlocking { settingsStore.save(server.url("/").toString(), API_KEY) }
 
   private fun string(@StringRes resId: Int): String =
     ApplicationProvider.getApplicationContext<Context>().getString(resId)

@@ -80,6 +80,11 @@ fun SettingsScreen(
   var serverUrlInput by rememberSaveable { mutableStateOf("") }
   var apiKeyInput by rememberSaveable { mutableStateOf("") }
 
+  // Otherwise a sign-out would leave the key in the field, one tap from signing back in.
+  LaunchedEffect(uiState is SettingsUiState.SignedIn) {
+    if (uiState is SettingsUiState.SignedIn) apiKeyInput = ""
+  }
+
   // Signing in or out swaps the whole content, which starts at its top.
   LaunchedEffect(uiState::class) { scrollState.scrollTo(0) }
 

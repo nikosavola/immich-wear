@@ -35,16 +35,10 @@ class SettingsStore(
   private val apiKeyKey = stringPreferencesKey("api_key")
   private val emailKey = stringPreferencesKey("email")
 
-  // ImmichApiFactory needs synchronous `() -> String?` suppliers for its OkHttp interceptors,
-  // which run on an OkHttp dispatcher thread and must never block on a DataStore Flow. These
-  // fields mirror the latest known values so the suppliers can read them synchronously; kept
-  // current by every read of `settings` and every write through this class. A caller that writes
-  // only via `setServerUrl`/`setApiKey` and otherwise never collects `settings` (e.g. a future DI
-  // container at cold start) should collect `settings` once, or call `currentSettings()`, before
-  // issuing the first request so these caches are primed.
-  @Volatile private var cachedServerUrl: String? = null
-
-  @Volatile private var cachedApiKey: String? = null
+  // The interceptors of createImmichClients need the settings without suspending. Every read of
+  // `settings` keeps this current, so read them once before the first request. One field, because a
+  // key must never be paired with another server's address.
+  @Volatile private var latest = Settings()
 
   // Last successful (ciphertext, plaintext) pair. Keystore decrypt is an IPC, and every request
   // re-reads settings. Failures are never stored, so a bad value is retried each time.
@@ -57,48 +51,37 @@ class SettingsStore(
           apiKey = prefs[apiKeyKey]?.let(::decryptMemoized),
           email = prefs[emailKey],
         )
-        .also {
-          cachedServerUrl = it.serverUrl
-          cachedApiKey = it.apiKey
-        }
+        .also { latest = it }
     }
 
   /** Synchronous bridge for `createImmichClients`'s `serverBaseUrl: () -> String?` parameter. */
-  val serverUrlSupplier: () -> String? = { cachedServerUrl }
+  val serverUrlSupplier: () -> String? = { latest.serverUrl }
 
   /** Synchronous bridge for `createImmichClients`'s `apiKey: () -> String?` parameter. */
-  val apiKeySupplier: () -> String? = { cachedApiKey }
+  val apiKeySupplier: () -> String? = { latest.apiKey }
 
   suspend fun currentSettings(): Settings = settings.first()
 
-  suspend fun setServerUrl(serverUrl: String?) {
-    cachedServerUrl = serverUrl
-    setOrRemove(serverUrlKey, serverUrl)
+  suspend fun save(serverUrl: String, apiKey: String, email: String? = null) {
+    val encryptedKey = apiKeyCipher.encrypt(apiKey)
+    dataStore.edit { prefs ->
+      prefs[serverUrlKey] = serverUrl
+      prefs[apiKeyKey] = encryptedKey
+      if (email == null) prefs.remove(emailKey) else prefs[emailKey] = email
+    }
+    latest = Settings(serverUrl, apiKey, email)
   }
-
-  suspend fun setApiKey(apiKey: String?) {
-    cachedApiKey = apiKey
-    lastDecrypted = null
-    setOrRemove(apiKeyKey, apiKey?.let(apiKeyCipher::encrypt))
-  }
-
-  suspend fun setEmail(email: String?) = setOrRemove(emailKey, email)
 
   /** Clears all persisted settings, e.g. on sign-out. */
   suspend fun clear() {
-    cachedServerUrl = null
-    cachedApiKey = null
-    lastDecrypted = null
     dataStore.edit { it.clear() }
+    latest = Settings()
+    lastDecrypted = null
   }
 
   private fun decryptMemoized(ciphertext: String): String? {
     val last = lastDecrypted
     if (last != null && last.first == ciphertext) return last.second
     return apiKeyCipher.decrypt(ciphertext)?.also { lastDecrypted = ciphertext to it }
-  }
-
-  private suspend fun setOrRemove(key: Preferences.Key<String>, value: String?) {
-    dataStore.edit { prefs -> if (value == null) prefs.remove(key) else prefs[key] = value }
   }
 }

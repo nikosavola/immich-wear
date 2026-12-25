@@ -56,10 +56,7 @@ class AlbumsScreenTest {
         ),
         FakeApiKeyCipher(),
       )
-    runBlocking {
-      settingsStore.setServerUrl(server.url("/").toString())
-      settingsStore.setApiKey(API_KEY)
-    }
+    runBlocking { settingsStore.save(server.url("/").toString(), API_KEY) }
     val clients =
       createImmichClients(
         apiKey = settingsStore.apiKeySupplier,

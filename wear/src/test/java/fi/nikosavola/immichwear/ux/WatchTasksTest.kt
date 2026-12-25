@@ -54,11 +54,7 @@ class WatchTasksTest(private val screen: String, private val font: Float) {
         SingletonImageLoader.setUnsafe(
           container.imageLoader.newBuilder().components { add(server.photos) }.build()
         )
-        runBlocking {
-          container.settingsStore.setServerUrl(server.url)
-          container.settingsStore.setApiKey(DEMO_KEY)
-          container.settingsStore.setEmail(DEMO_EMAIL)
-        }
+        runBlocking { container.settingsStore.save(server.url, DEMO_KEY, DEMO_EMAIL) }
       }
 
       override fun after() = server.stop()

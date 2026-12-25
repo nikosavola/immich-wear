@@ -95,10 +95,7 @@ class AssetDetailViewModelTest {
         ),
         FakeApiKeyCipher(),
       )
-    runBlocking {
-      settingsStore.setServerUrl(server.url("/").toString())
-      settingsStore.setApiKey("test-api-key")
-    }
+    runBlocking { settingsStore.save(server.url("/").toString(), "test-api-key") }
     val clients =
       createImmichClients(
         apiKey = settingsStore.apiKeySupplier,

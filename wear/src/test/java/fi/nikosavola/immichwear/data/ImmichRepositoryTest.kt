@@ -3,6 +3,7 @@ package fi.nikosavola.immichwear.data
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import fi.nikosavola.immichwear.data.api.createImmichClients
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
@@ -51,6 +52,42 @@ class ImmichRepositoryTest {
   @After
   fun tearDown() {
     server.shutdown()
+  }
+
+  @Test
+  fun `a key no header can carry is refused before any request`() = runTest {
+    for (key in listOf("k\u00e4y", "\u201ckey\u201d", "key\u200b", "two words")) {
+      val result = repository.connect(server.url("/").toString(), key)
+      assertEquals(ImmichResult.Failure(ImmichError.Unauthorized), result)
+    }
+    assertEquals(0, server.requestCount)
+  }
+
+  @Test
+  fun `another account never pairs one server with the other's key`() = runTest {
+    val seen = mutableListOf<Pair<String?, String?>>()
+    val whenGone = mutableListOf<String?>()
+    val repository =
+      ImmichRepository(
+        createImmichClients({ null }, { null }).api,
+        settingsStore,
+        onAccountGone = { whenGone += settingsStore.currentSettings().apiKey },
+      )
+    val collecting = backgroundScope.launch {
+      settingsStore.settings.collect { seen += it.serverUrl to it.apiKey }
+    }
+    settingsStore.save("http://old/", "old-key")
+    server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
+    val url = server.url("/").toString()
+
+    repository.connect(url, API_KEY)
+    settingsStore.settings.first { it.serverUrl == url }
+    repository.signOut()
+    collecting.cancel()
+
+    val allowed = listOf(null to null, "http://old/" to "old-key", url to API_KEY)
+    assertEquals(emptyList<Any>(), seen - allowed.toSet())
+    assertEquals("runs once the settings are in place", listOf(API_KEY, null), whenGone)
   }
 
   @Test
