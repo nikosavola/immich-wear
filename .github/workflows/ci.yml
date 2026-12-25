@@ -74,6 +74,16 @@ jobs:
             :wear:testDirectDebugUnitTest :wear:koverXmlReportDirectDebug \
             :mobile:assembleDebug :mobile:testDebugUnitTest :mobile:koverXmlReportDebug \
             :immich-api:test :immich-api:koverXmlReport --no-daemon
+      # Storyboards of the main tasks and frames of every screen, also of a run that failed.
+      - name: Upload screens
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: screens
+          path: |
+            wear/build/screen-sweep/
+            wear/build/journeys/
+          retention-days: 14
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@e53489f4d376d79066609109e7a95a29eb3740b1 # v7.0.0
         with:
