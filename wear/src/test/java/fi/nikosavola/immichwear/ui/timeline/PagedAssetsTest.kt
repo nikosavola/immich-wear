@@ -1,5 +1,6 @@
 package fi.nikosavola.immichwear.ui.timeline
 
+import fi.nikosavola.immichwear.data.ImmichError
 import fi.nikosavola.immichwear.data.ImmichResult
 import fi.nikosavola.immichwear.data.TimelinePage
 import fi.nikosavola.immichwear.data.api.dto.AssetDto
@@ -55,4 +56,17 @@ class PagedAssetsTest {
 
       assertEquals(true, (state as TimelineUiState.Loaded).isFromCache)
     }
+
+  @Test
+  fun `a failed later page keeps the photos and the page to try again`() = runTest {
+    val state =
+      loadPagedAssets(page = 2, existing = listOf(asset("a1"))) {
+        ImmichResult.Failure(ImmichError.Offline)
+      }
+
+    assertEquals(
+      TimelineUiState.Loaded(listOf(asset("a1")), nextPage = 2, loadMoreFailed = true),
+      state,
+    )
+  }
 }

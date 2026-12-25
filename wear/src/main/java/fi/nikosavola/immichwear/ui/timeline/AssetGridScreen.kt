@@ -1,0 +1,146 @@
+package fi.nikosavola.immichwear.ui.timeline
+
+import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.material3.ListHeader
+import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.Text
+import fi.nikosavola.immichwear.ui.detail.formatTakenOn
+import kotlinx.coroutines.delay
+
+private const val TITLE_LINES = 3
+private const val HEADER_ITEMS = 1
+private const val LOAD_MORE_ROWS = 4
+private const val DATE_LINGER_MILLIS = 800L
+private const val DATE_BACKGROUND_ALPHA = 0.7f
+private val DATE_TOP = 8.dp
+
+/** A titled grid of photos that loads more while it scrolls, and tells how far back it is. */
+@Composable
+fun AssetGridScreen(
+  title: String,
+  uiState: TimelineUiState,
+  @StringRes emptyMessageRes: Int,
+  onAssetClick: (assetId: String) -> Unit,
+  onLoadMore: () -> Unit,
+  onRetry: () -> Unit,
+  onGoToSettings: () -> Unit,
+) {
+  // A list keeps its place when rows arrive, which would leave a tall title under the clock.
+  val listState = key(uiState is TimelineUiState.Loaded) { rememberTransformingLazyColumnState() }
+  LoadMoreNearEnd(listState, uiState, onLoadMore)
+
+  ScreenScaffold(scrollState = listState) { contentPadding ->
+    TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
+      item {
+        ListHeader { Text(text = title, maxLines = TITLE_LINES, overflow = TextOverflow.Ellipsis) }
+      }
+      assetGridItems(
+        uiState = uiState,
+        emptyMessageRes = emptyMessageRes,
+        onAssetClick = onAssetClick,
+        onLoadMore = onLoadMore,
+        onRetry = onRetry,
+        onGoToSettings = onGoToSettings,
+      )
+    }
+    if (uiState is TimelineUiState.Loaded) DateWhileScrolling(listState, uiState)
+  }
+}
+
+@Composable
+private fun LoadMoreNearEnd(
+  listState: TransformingLazyColumnState,
+  uiState: TimelineUiState,
+  onLoadMore: () -> Unit,
+) {
+  val loadMore by rememberUpdatedState(onLoadMore)
+  val canLoadMore =
+    uiState is TimelineUiState.Loaded &&
+      uiState.nextPage != null &&
+      !uiState.isLoadingMore &&
+      !uiState.loadMoreFailed
+  if (canLoadMore) {
+    LaunchedEffect(listState) {
+      snapshotFlow {
+        val layout = listState.layoutInfo
+        val lastVisible = layout.visibleItems.lastOrNull()?.index ?: 0
+        lastVisible >= layout.totalItemsCount - LOAD_MORE_ROWS
+      }
+        .collect { isNearEnd -> if (isNearEnd) loadMore() }
+    }
+  }
+}
+
+// The date of the photos in the middle of the screen, in place of the clock while scrolling.
+@Composable
+private fun BoxScope.DateWhileScrolling(
+  listState: TransformingLazyColumnState,
+  uiState: TimelineUiState.Loaded,
+) {
+  var isShown by remember { mutableStateOf(false) }
+  LaunchedEffect(listState.isScrollInProgress) {
+    if (listState.isScrollInProgress) {
+      isShown = true
+    } else {
+      delay(DATE_LINGER_MILLIS)
+      isShown = false
+    }
+  }
+  val rowsAbove = if (uiState.isFromCache) HEADER_ITEMS + 1 else HEADER_ITEMS
+  val middle by
+    remember(listState, uiState.items, rowsAbove) {
+      derivedStateOf {
+        uiState.items.getOrNull((listState.anchorItemIndex - rowsAbove) * GRID_COLUMNS)
+      }
+    }
+  val isTitleGone by
+    remember(listState, rowsAbove) {
+      derivedStateOf {
+        listState.layoutInfo.visibleItems.firstOrNull().let { it != null && it.index >= rowsAbove }
+      }
+    }
+  AnimatedVisibility(
+    visible = isShown && isTitleGone && middle != null,
+    enter = fadeIn(),
+    exit = fadeOut(),
+    modifier = Modifier.align(Alignment.TopCenter).padding(top = DATE_TOP),
+  ) {
+    Text(
+      text = middle?.let { formatTakenOn(LocalContext.current, it.localDateTime) }.orEmpty(),
+      style = MaterialTheme.typography.labelMedium,
+      color = Color.White,
+      modifier =
+        Modifier.background(Color.Black.copy(DATE_BACKGROUND_ALPHA), CircleShape)
+          .padding(horizontal = 10.dp, vertical = 4.dp)
+          .clearAndSetSemantics {},
+    )
+  }
+}

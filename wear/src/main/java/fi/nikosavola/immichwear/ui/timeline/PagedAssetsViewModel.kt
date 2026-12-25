@@ -34,7 +34,7 @@ open class PagedAssetsViewModel(
   fun loadMore(): Job = viewModelScope.launch {
     val state = mutableUiState.value
     if (state is TimelineUiState.Loaded && state.nextPage != null && !state.isLoadingMore) {
-      mutableUiState.value = state.copy(isLoadingMore = true)
+      mutableUiState.value = state.copy(isLoadingMore = true, loadMoreFailed = false)
       mutableUiState.value =
         loadPagedAssets(page = state.nextPage, existing = state.items, fetch = fetch)
     }

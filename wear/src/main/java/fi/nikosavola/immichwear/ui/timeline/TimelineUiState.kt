@@ -8,11 +8,7 @@ sealed interface TimelineUiState {
 
   data class Error(val error: ImmichError) : TimelineUiState
 
-  /**
-   * [nextPage] null means either "no more pages" or "the last load-more attempt failed" - this
-   * client does not distinguish the two, so a failed load-more just quietly stops offering more
-   * rather than replacing the already-loaded grid with an error screen.
-   */
+  /** [nextPage] is null once the last page has been loaded. */
   data class Loaded(
     val items: List<AssetDto>,
     val nextPage: Int?,
@@ -20,5 +16,6 @@ sealed interface TimelineUiState {
     // True when [items] came from ImmichRepository's offline cache fallback rather than a live
     // fetch - see ImmichResult.Success.fromCache.
     val isFromCache: Boolean = false,
+    val loadMoreFailed: Boolean = false,
   ) : TimelineUiState
 }

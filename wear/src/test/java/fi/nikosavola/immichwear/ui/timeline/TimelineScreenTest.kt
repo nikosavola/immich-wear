@@ -20,10 +20,13 @@ import fi.nikosavola.immichwear.data.FileAssetCache
 import fi.nikosavola.immichwear.data.ImmichRepository
 import fi.nikosavola.immichwear.data.SettingsStore
 import fi.nikosavola.immichwear.data.api.createImmichClients
+import fi.nikosavola.immichwear.ui.dateOf
+import fi.nikosavola.immichwear.ui.nameOf
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -94,7 +97,7 @@ class TimelineScreenTest {
 
   private fun assetJson(id: String, type: String = "IMAGE") =
     """{"id": "$id", "type": "$type", "originalFileName": "$id.jpg",""" +
-      """ "localDateTime": "2026-01-01T00:00:00Z"}"""
+      """ "localDateTime": "${dateOf(id)}"}"""
 
   @Test
   fun `an empty timeline shows the empty-state message`() {
@@ -146,18 +149,16 @@ class TimelineScreenTest {
       )
       if (clickedAssetId != null) Text(text = CLICKED_MARKER)
     }
-    waitForContentDescription("asset-1.jpg")
+    waitForContentDescription(nameOf("asset-1"))
 
-    // The grid has no accessible text per cell, so this locates the thumbnail via its content
-    // description instead (set to the asset's file name in AssetThumbnail).
-    composeRule.onNodeWithContentDescription("asset-1.jpg").performClick()
+    composeRule.onNodeWithContentDescription(nameOf("asset-1")).performClick()
 
     waitForText(CLICKED_MARKER)
     assertTrue(clickedAssetId == "asset-1")
   }
 
   @Test
-  fun `a load-more button appears when a next page exists, and loads it on click`() {
+  fun `the next page loads without asking for it`() {
     connect()
     server.enqueue(
       MockResponse()
@@ -172,11 +173,34 @@ class TimelineScreenTest {
     composeRule.setContent {
       TimelineScreen(viewModel = viewModel, onAssetClick = {}, onNavigateToSettings = {})
     }
-    waitForText(string(R.string.timeline_load_more_button))
 
-    composeRule.onNodeWithText(string(R.string.timeline_load_more_button)).performClick()
+    waitForContentDescription(nameOf("asset-2"))
+  }
 
-    waitForContentDescription("asset-2.jpg")
+  @Test
+  fun `a failed next page keeps the photos and can be tried again`() {
+    connect()
+    server.enqueue(
+      MockResponse()
+        .setBody("""{"assets": {"items": [${assetJson("asset-1")}], "nextPage": "2"}}""")
+    )
+    server.enqueue(MockResponse().setResponseCode(503))
+    val viewModel = PagedAssetsViewModel(repository::timeline)
+
+    composeRule.setContent {
+      TimelineScreen(viewModel = viewModel, onAssetClick = {}, onNavigateToSettings = {})
+    }
+    waitForText(string(R.string.timeline_load_more_failed))
+    waitForContentDescription(nameOf("asset-1"))
+    assertEquals(2, server.requestCount)
+
+    server.enqueue(
+      MockResponse()
+        .setBody("""{"assets": {"items": [${assetJson("asset-2")}], "nextPage": null}}""")
+    )
+    composeRule.onNodeWithText(string(R.string.timeline_load_more_failed)).performClick()
+
+    waitForContentDescription(nameOf("asset-2"))
   }
 
   @Test
@@ -211,7 +235,7 @@ class TimelineScreenTest {
     }
     waitForText(string(R.string.asset_grid_offline_cached))
     // The cached photo itself is still shown alongside the banner, not replaced by an error state.
-    waitForContentDescription("asset-1.jpg")
+    waitForContentDescription(nameOf("asset-1"))
 
     server.enqueue(
       MockResponse()
@@ -223,7 +247,7 @@ class TimelineScreenTest {
     composeRule.onNodeWithText(string(R.string.asset_grid_offline_cached)).performClick()
 
     // A fresh, non-cached fetch succeeded: the banner is gone and the new item is visible.
-    waitForContentDescription("asset-2.jpg")
+    waitForContentDescription(nameOf("asset-2"))
     assertTrue(
       composeRule
         .onAllNodesWithText(string(R.string.asset_grid_offline_cached))

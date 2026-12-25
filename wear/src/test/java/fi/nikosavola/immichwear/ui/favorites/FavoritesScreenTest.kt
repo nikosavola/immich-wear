@@ -18,6 +18,8 @@ import fi.nikosavola.immichwear.data.FakeApiKeyCipher
 import fi.nikosavola.immichwear.data.ImmichRepository
 import fi.nikosavola.immichwear.data.SettingsStore
 import fi.nikosavola.immichwear.data.api.createImmichClients
+import fi.nikosavola.immichwear.ui.dateOf
+import fi.nikosavola.immichwear.ui.nameOf
 import fi.nikosavola.immichwear.ui.timeline.PagedAssetsViewModel
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
@@ -94,7 +96,7 @@ class FavoritesScreenTest {
 
   private fun assetJson(id: String) =
     """{"id": "$id", "type": "IMAGE", "originalFileName": "$id.jpg",""" +
-      """ "localDateTime": "2026-01-01T00:00:00Z"}"""
+      """ "localDateTime": "${dateOf(id)}"}"""
 
   @Test
   fun `an empty favorites list shows the empty-state message`() {
@@ -128,9 +130,9 @@ class FavoritesScreenTest {
       )
       if (clickedAssetId != null) Text(text = CLICKED_MARKER)
     }
-    waitForContentDescription("asset-1.jpg")
+    waitForContentDescription(nameOf("asset-1"))
 
-    composeRule.onNodeWithContentDescription("asset-1.jpg").performClick()
+    composeRule.onNodeWithContentDescription(nameOf("asset-1")).performClick()
 
     waitForText(CLICKED_MARKER)
     assertTrue(clickedAssetId == "asset-1")

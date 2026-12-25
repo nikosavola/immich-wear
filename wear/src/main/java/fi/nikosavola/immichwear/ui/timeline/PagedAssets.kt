@@ -7,7 +7,7 @@ import fi.nikosavola.immichwear.data.api.dto.AssetDto
 /**
  * Shared paging step for any [TimelineUiState]-driven grid (the all-photos Timeline and per-album
  * grids): appends a fetched page to [existing], or on failure either surfaces an error (first page)
- * or quietly stops offering more (a later page - see [TimelineUiState.Loaded]'s kdoc).
+ * or keeps what is there and offers to try again (a later page).
  */
 internal suspend fun loadPagedAssets(
   page: Int?,
@@ -30,7 +30,7 @@ internal suspend fun loadPagedAssets(
       if (existing.isEmpty()) {
         TimelineUiState.Error(result.error)
       } else {
-        TimelineUiState.Loaded(items = existing, nextPage = null)
+        TimelineUiState.Loaded(items = existing, nextPage = page, loadMoreFailed = true)
       }
     }
   }
