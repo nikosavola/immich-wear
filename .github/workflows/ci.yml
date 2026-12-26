@@ -56,10 +56,8 @@ jobs:
       # See the comment in the verify job: assembleDebug/testDebugUnitTest also configure AGP,
       # which needs compileSdk 36 resolvable. testDebugUnitTest covers everything: plain JVM unit
       # tests, per-screen Robolectric Compose tests, and the end-to-end flow test - none of them
-      # need an emulator. assemblePlaystoreDebug/assembleFdroidDebug also build here so a compile
-      # break confined to either flavor's BuildConfig-gated branch or source set can't slip through
-      # unnoticed; their full unit test suites aren't run because most Settings screen tests assume
-      # "direct"'s on-watch login UI.
+      # need an emulator. The tests of the on-watch sign-in form skip themselves in "playstore",
+      # which has none. Every flavor saves its screens to the same place, so "direct" comes last.
       - name: Set up Android SDK
         uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699 # v4
         with:
@@ -71,6 +69,7 @@ jobs:
         # (no Android variants), so its Kover task is koverXmlReport, not koverXmlReportDebug.
         run: |
           ./gradlew :wear:assembleDirectDebug :wear:assemblePlaystoreDebug :wear:assembleFdroidDebug \
+            :wear:testPlaystoreDebugUnitTest :wear:testFdroidDebugUnitTest \
             :wear:testDirectDebugUnitTest :wear:koverXmlReportDirectDebug \
             :mobile:assembleDebug :mobile:testDebugUnitTest :mobile:koverXmlReportDebug \
             :immich-api:test :immich-api:koverXmlReport --no-daemon

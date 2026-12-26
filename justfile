@@ -33,7 +33,7 @@ assemble flavor='direct':
 clean:
     {{ gradle }} clean
 
-# Run the host-JVM unit tests. Only "direct" has a full suite; "playstore" is compile-checked, not test-run
+# Run the host-JVM unit tests. flavor: "direct" (default), "fdroid", or "playstore"
 [group('test')]
 test flavor='direct':
     {{ gradle }} :wear:test{{ capitalize(flavor) }}DebugUnitTest
@@ -51,7 +51,8 @@ sweep:
 [group('test')]
 verify:
     {{ gradle }} lintAll :wear:assembleDirectDebug :wear:assemblePlaystoreDebug :wear:assembleFdroidDebug \
-        :mobile:assembleDebug :wear:testDirectDebugUnitTest :mobile:testDebugUnitTest :immich-api:test --no-daemon
+        :mobile:assembleDebug :wear:testDirectDebugUnitTest :wear:testPlaystoreDebugUnitTest \
+        :wear:testFdroidDebugUnitTest :mobile:testDebugUnitTest :immich-api:test --no-daemon
 
 # List connected adb devices, including wireless ones
 [group('device')]

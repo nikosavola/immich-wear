@@ -37,12 +37,10 @@ just format    # auto-fix ktfmt/ktlint issues
 ```bash
 just test            # direct flavor's full Robolectric/JUnit suite
 just test playstore  # playstore flavor
-just verify          # lint + build both flavors + test, matching CI
+just verify          # lint + build and test every flavor, matching CI
 ```
 
-`playstore` is compile-checked rather than test-run by default - most Settings screen tests assume
-the `direct` flavor's on-watch login UI, since that's the sideload build used for local iteration
-and testing.
+The tests of the on-watch sign-in form are skipped in `playstore`, which has no such form.
 
 ## Building and installing on a device
 
