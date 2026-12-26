@@ -5,9 +5,15 @@ import fi.nikosavola.immichwear.data.ImmichRepository
 import fi.nikosavola.immichwear.data.ImmichResult
 import fi.nikosavola.immichwear.data.api.immichJson
 import fi.nikosavola.immichwear.ui.errorMessage
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
+
+// The phone gives up after 30 seconds, and signing in has to fit in there too.
+private val STATS_TIMEOUT = 5.seconds
 
 /**
  * Decodes a [LoginRequest] from the phone companion app, attempts [ImmichRepository.connect] with
@@ -17,7 +23,11 @@ import kotlinx.serialization.encodeToString
  * Kept separate from [PhoneLoginListenerService] so this decision logic is unit-testable without
  * Play Services or a real `WearableListenerService`, neither of which Robolectric provides.
  */
-class PhoneLoginHandler(private val repository: ImmichRepository, private val context: Context) {
+class PhoneLoginHandler(
+  private val repository: ImmichRepository,
+  private val context: Context,
+  private val statsTimeout: Duration = STATS_TIMEOUT,
+) {
   suspend fun handle(payload: ByteArray): ByteArray {
     val request =
       try {
@@ -27,7 +37,8 @@ class PhoneLoginHandler(private val repository: ImmichRepository, private val co
       }
     val result =
       when (val outcome = repository.connect(request.serverUrl, request.apiKey)) {
-        is ImmichResult.Success -> LoginResult(success = true, stats = fetchStats())
+        is ImmichResult.Success ->
+          LoginResult(success = true, stats = withTimeoutOrNull(statsTimeout) { fetchStats() })
         is ImmichResult.Failure ->
           LoginResult(success = false, errorMessage = errorMessage(context, outcome.error))
       }

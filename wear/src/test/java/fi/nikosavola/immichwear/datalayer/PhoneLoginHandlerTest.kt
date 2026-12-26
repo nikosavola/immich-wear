@@ -8,6 +8,9 @@ import fi.nikosavola.immichwear.data.ImmichRepository
 import fi.nikosavola.immichwear.data.SettingsStore
 import fi.nikosavola.immichwear.data.api.createImmichClients
 import fi.nikosavola.immichwear.data.api.immichJson
+import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -71,7 +74,7 @@ class PhoneLoginHandlerTest {
     immichJson.decodeFromString(LoginResult.serializer(), payload.decodeToString())
 
   @Test
-  fun `a valid request connects and replies with success and library stats`() = runTest {
+  fun `a valid request connects and replies with success and library stats`() = runBlocking {
     server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
     server.enqueue(MockResponse().setBody("""{"total": 7, "images": 5, "videos": 2}"""))
 
@@ -84,9 +87,26 @@ class PhoneLoginHandlerTest {
   }
 
   @Test
-  fun `a failed stats fetch still replies with success, just without stats`() = runTest {
+  fun `a failed stats fetch still replies with success, just without stats`() = runBlocking {
     server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
     server.enqueue(MockResponse().setResponseCode(500))
+
+    val reply = result(handler.handle(request(server.url("/").toString(), "phone-key")))
+
+    assertTrue(reply.success)
+    assertNull(reply.stats)
+  }
+
+  @Test
+  fun `slow stats don't hold back the reply`() = runBlocking {
+    server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
+    server.enqueue(
+      MockResponse()
+        .setBody("""{"total": 7, "images": 5, "videos": 2}""")
+        .setHeadersDelay(1, TimeUnit.SECONDS)
+    )
+    val handler =
+      PhoneLoginHandler(repository, ApplicationProvider.getApplicationContext(), 50.milliseconds)
 
     val reply = result(handler.handle(request(server.url("/").toString(), "phone-key")))
 
