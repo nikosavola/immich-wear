@@ -89,7 +89,7 @@ logged, or sent anywhere by this app's developer.
 
 The Immich REST client the watch app uses (`:immich-api`) is also published standalone to GitHub Packages as
 `fi.nikosavola:immich-api`, one version per release tag. There is no official Immich JVM client, so this is meant to
-be usable on its own by anything else talking to an Immich server:
+be usable on its own by anything else talking to an Immich server. It needs Java 21 or newer:
 
 ```kotlin
 repositories {

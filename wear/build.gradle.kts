@@ -23,6 +23,8 @@ val keystoreProps =
     if (propsFile.exists()) propsFile.inputStream().use { load(it) }
   }
 
+val javaVersion = property("javaVersion").toString().toInt()
+
 fun keystoreProp(key: String): String? = keystoreProps.getProperty(key) ?: System.getenv(key)
 
 android {
@@ -123,8 +125,8 @@ android {
     }
   }
   compileOptions {
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
+    sourceCompatibility = JavaVersion.toVersion(javaVersion)
+    targetCompatibility = JavaVersion.toVersion(javaVersion)
   }
   buildFeatures {
     compose = true
@@ -136,7 +138,7 @@ android {
 }
 
 kotlin {
-  jvmToolchain(21)
+  jvmToolchain(javaVersion)
   compilerOptions { allWarningsAsErrors = true }
 }
 

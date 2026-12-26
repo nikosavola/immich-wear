@@ -4,8 +4,8 @@
 
 This is a two-module Gradle project: `:wear` (the watch app, in `direct`, `fdroid`, and `playstore`
 flavors - see [wear/build.gradle.kts](../wear/build.gradle.kts)) and `:mobile` (the phone
-companion). The Gradle wrapper is committed and provisions its own JDK toolchain, so there's no
-manual setup step:
+companion). It builds with Java 27 and the Android SDK platform 37.2. The Gradle wrapper is
+committed and fetches the JDK that it compiles with, so any JDK from 21 on can start it:
 
 ```bash
 ./gradlew :wear:assembleDirectDebug

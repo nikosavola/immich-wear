@@ -2,6 +2,8 @@
 // it is published standalone for other JVM/Android Immich clients to depend on - see
 // .github/workflows/publish.yml. Kotlin comes from the root buildscript classpath (see the root
 // build.gradle.kts comment), same as every Android module's built-in Kotlin.
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
   alias(libs.plugins.kotlin.jvm)
   alias(libs.plugins.kotlin.serialization)
@@ -10,10 +12,20 @@ plugins {
 }
 
 kotlin {
-  jvmToolchain(21)
+  jvmToolchain(property("javaVersion").toString().toInt())
   explicitApi()
-  compilerOptions { allWarningsAsErrors = true }
+  compilerOptions {
+    allWarningsAsErrors = true
+    jvmTarget = JvmTarget.JVM_21
+    freeCompilerArgs.add("-Xjdk-release=21")
+  }
   @OptIn(org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation::class) abiValidation()
+}
+
+// Other projects use this library, so its bytecode stays older than that of the apps.
+java {
+  sourceCompatibility = JavaVersion.VERSION_21
+  targetCompatibility = JavaVersion.VERSION_21
 }
 
 // Versioned by the release tag, not by :wear/:mobile's versionName literals: publish.yml already
