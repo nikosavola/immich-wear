@@ -8,6 +8,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.ViewModelStore
@@ -107,6 +109,35 @@ class NavGraphTest {
 
     waitForPhoto("a1")
     composeRule.onNodeWithContentDescription(nameOf("a2")).assertDoesNotExist()
+    server.shutdown()
+  }
+
+  @Test
+  fun `an album opens under its name without asking the server for it again`() {
+    val name = "Kes\u00e4 & talvi 50% / 2025?"
+    val server = MockWebServer()
+    server.dispatcher =
+      object : Dispatcher() {
+        override fun dispatch(request: RecordedRequest): MockResponse =
+          when (request.path) {
+            "/api/albums" ->
+              MockResponse().setBody("""[{"id": "al1", "albumName": "$name", "assetCount": 1}]""")
+            "/api/search/metadata" ->
+              MockResponse()
+                .setBody("""{"assets": {"items": [${photoJson("a1")}], "nextPage": null}}""")
+            else -> MockResponse().setResponseCode(404)
+          }
+      }
+    server.start()
+    val container = appContainer()
+    runBlocking { container.settingsStore.save(server.url("/").toString(), "test-api-key") }
+    composeRule.setContent { ImmichNavHost(container, startDestination = ImmichRoutes.ALBUMS) }
+    waitForText(name)
+
+    composeRule.onNodeWithText(name).performClick()
+
+    waitForPhoto("a1")
+    composeRule.onNodeWithText(name).assertExists()
     server.shutdown()
   }
 

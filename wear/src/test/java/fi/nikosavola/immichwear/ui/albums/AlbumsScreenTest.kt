@@ -102,7 +102,7 @@ class AlbumsScreenTest {
     composeRule.setContent {
       AlbumsScreen(
         viewModel = viewModel,
-        onAlbumClick = { clickedAlbumId = it },
+        onAlbumClick = { clickedAlbumId = it.id },
         onNavigateToSettings = {},
       )
       if (clickedAlbumId != null) Text(text = MARKER)

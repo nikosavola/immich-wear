@@ -31,7 +31,7 @@ private val ALBUM_PICTURE_HEIGHT = 16.dp
 @Composable
 fun AlbumsScreen(
   viewModel: AlbumsViewModel,
-  onAlbumClick: (albumId: String) -> Unit,
+  onAlbumClick: (AlbumDto) -> Unit,
   onNavigateToSettings: () -> Unit,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -61,7 +61,7 @@ fun AlbumsScreen(
             items(items = state.albums, key = AlbumDto::id) { album ->
               AlbumRow(
                 album = album,
-                onClick = { onAlbumClick(album.id) },
+                onClick = { onAlbumClick(album) },
                 modifier =
                   Modifier.fillMaxWidth()
                     .transformedHeight(this, transformationSpec)

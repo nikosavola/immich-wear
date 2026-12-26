@@ -20,7 +20,6 @@ import fi.nikosavola.immichwear.data.ImmichResult
 import fi.nikosavola.immichwear.data.TimelinePage
 import fi.nikosavola.immichwear.di.AppContainer
 import fi.nikosavola.immichwear.ui.albums.AlbumDetailScreen
-import fi.nikosavola.immichwear.ui.albums.AlbumDetailViewModel
 import fi.nikosavola.immichwear.ui.albums.AlbumsScreen
 import fi.nikosavola.immichwear.ui.albums.AlbumsViewModel
 import fi.nikosavola.immichwear.ui.detail.AssetDetailScreen
@@ -39,6 +38,7 @@ import fi.nikosavola.immichwear.ui.timeline.TimelineUiState
 private const val SOURCE_ARG = "source"
 private const val ASSET_ID_ARG = "assetId"
 private const val ALBUM_ID_ARG = "albumId"
+private const val ALBUM_NAME_ARG = "albumName"
 
 @Composable
 fun ImmichNavHost(
@@ -73,10 +73,15 @@ fun ImmichNavHost(
       composable(ImmichRoutes.ALBUMS) { AlbumsDestination(appContainer, navController) }
       composable(
         ImmichRoutes.ALBUM_DETAIL_PATTERN,
-        arguments = listOf(navArgument(ALBUM_ID_ARG) { type = NavType.StringType }),
+        arguments =
+          listOf(
+            navArgument(ALBUM_ID_ARG) { type = NavType.StringType },
+            navArgument(ALBUM_NAME_ARG) { defaultValue = "" },
+          ),
       ) { backStackEntry ->
         val albumId = backStackEntry.arguments?.getString(ALBUM_ID_ARG).orEmpty()
-        AlbumDetailDestination(appContainer, navController, shownPhotos, albumId)
+        val name = backStackEntry.arguments?.getString(ALBUM_NAME_ARG).orEmpty()
+        AlbumDetailDestination(appContainer, navController, shownPhotos, albumId, name)
       }
     }
   }
@@ -236,7 +241,7 @@ private fun AlbumsDestination(appContainer: AppContainer, navController: NavHost
   val viewModel = immichViewModel { AlbumsViewModel(appContainer.repository) }
   AlbumsScreen(
     viewModel = viewModel,
-    onAlbumClick = { albumId -> navController.navigate(ImmichRoutes.albumDetail(albumId)) },
+    onAlbumClick = { navController.navigate(ImmichRoutes.albumDetail(it.id, it.albumName)) },
     onNavigateToSettings = { navController.navigate(ImmichRoutes.SETTINGS) },
   )
 }
@@ -247,9 +252,13 @@ private fun AlbumDetailDestination(
   navController: NavHostController,
   shownPhotos: ShownPhotos,
   albumId: String,
+  albumName: String,
 ) {
-  val viewModel = immichViewModel { AlbumDetailViewModel(appContainer.repository, albumId) }
+  val viewModel = immichViewModel {
+    PagedAssetsViewModel { page -> appContainer.repository.albumAssets(albumId, page) }
+  }
   AlbumDetailScreen(
+    albumName = albumName,
     viewModel = viewModel,
     onAssetClick = { assetId ->
       shownPhotos.list = viewModel.loaded

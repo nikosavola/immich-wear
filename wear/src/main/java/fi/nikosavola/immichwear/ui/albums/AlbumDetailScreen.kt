@@ -6,17 +6,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fi.nikosavola.immichwear.R
 import fi.nikosavola.immichwear.ui.timeline.AssetGridScreen
+import fi.nikosavola.immichwear.ui.timeline.PagedAssetsViewModel
 
 @Composable
 fun AlbumDetailScreen(
-  viewModel: AlbumDetailViewModel,
+  albumName: String,
+  viewModel: PagedAssetsViewModel,
   onAssetClick: (assetId: String) -> Unit,
   onNavigateToSettings: () -> Unit,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-  val albumName by viewModel.albumName.collectAsStateWithLifecycle()
   AssetGridScreen(
-    title = albumName ?: stringResource(R.string.albums_title),
+    title = albumName.ifEmpty { stringResource(R.string.albums_title) },
     uiState = uiState,
     emptyMessageRes = R.string.albums_detail_empty,
     onAssetClick = onAssetClick,

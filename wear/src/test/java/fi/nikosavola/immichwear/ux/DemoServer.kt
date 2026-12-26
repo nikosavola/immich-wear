@@ -127,7 +127,6 @@ internal class DemoServer {
       path == "users/me" -> json(UserDto(id = "u1", email = DEMO_EMAIL))
       path == "search/metadata" -> json(search(request.decode()))
       path == "albums" -> json(albums)
-      path.startsWith("albums/") -> json(albums.first { it.id == path.removePrefix("albums/") })
       path == "memories" -> json(memories)
       request.method == "PUT" -> setFavorite(id, request.decode<UpdateAssetRequest>().isFavorite)
       else -> json((library + memoryPhotos).first { it.id == id }.current().copy(exifInfo = EXIF))

@@ -286,22 +286,6 @@ class ImmichRepositoryTest {
   }
 
   @Test
-  fun `album fetches by id`() = runTest {
-    server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
-    repository.connect(server.url("/").toString(), API_KEY)
-    server.takeRequest()
-    server.enqueue(
-      MockResponse().setBody("""{"id": "al1", "albumName": "Vacation", "assetCount": 3}""")
-    )
-
-    val result = repository.album("al1")
-
-    assertTrue(result is ImmichResult.Success)
-    assertEquals("Vacation", (result as ImmichResult.Success).value.albumName)
-    assertEquals("/api/albums/al1", server.takeRequest().path)
-  }
-
-  @Test
   fun `albumAssets scopes the search to the given album id`() = runTest {
     server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
     repository.connect(server.url("/").toString(), API_KEY)
