@@ -1,6 +1,6 @@
 [versions]
-agp = "9.4.0"
-kotlin = "2.4.20"
+agp = "9.7.0-alpha01"
+kotlin = "2.5.0"
 wear-compose = "1.6.2"
 wear-tiles = "1.6.2"
 wear-protolayout = "1.4.2"
@@ -21,11 +21,11 @@ coil = "3.5.0"
 datastore-preferences = "1.2.1"
 robolectric = "4.16.1"
 androidx-test-core = "1.7.0"
-ktfmt = "0.27.0"
-ktlint = "14.2.0"
-detekt = "2.0.0-alpha.6"
-kover = "0.9.9"
-sonarqube = "7.5.0.8588"
+ktfmt = "0.29.0"
+ktlint = "15.0.1"
+detekt = "2.0.0-alpha.8"
+kover = "0.9.11"
+sonarqube = "7.6.0.18749"
 
 [libraries]
 kotlin-stdlib = { group = "org.jetbrains.kotlin", name = "kotlin-stdlib", version.ref = "kotlin" }
