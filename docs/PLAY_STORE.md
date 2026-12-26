@@ -76,7 +76,7 @@ WHAT IT DOES
 - Recent photos, albums, favorites and "on this day" memories, in a grid made for round watch screens.
 - A full-screen viewer with pinch and double-tap zoom.
 - Swipe to see EXIF details and to favorite or unfavorite a photo.
-- A tile that shows a chosen photo or a random one from an album.
+- A tile that shows a random favorite, or a random recent photo if you have no favorites.
 - Works with the phone companion app for sign-in, so you never type an API key on a watch.
 - Keeps recent photos handy when your connection drops.
 

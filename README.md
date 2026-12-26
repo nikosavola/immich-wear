@@ -75,7 +75,7 @@ Either way, sign-in happens exactly once - after that, the watch app works entir
 - Recent photos, albums, favorites, and today's memories, in a grid built for a round display
 - Full-screen photo viewer with pinch/double-tap zoom and pan
 - Swipe to reveal EXIF details and toggle favorite
-- A tile showing a specific photo, a random one from an album, or nothing until you connect
+- A tile showing a random favorite, or a random recent photo if you have no favorites
 - Phone companion app for credential-free setup on the watch (see [Configuration](#configuration))
 - Dynamic color theming, following the system's Wear OS theme
 
