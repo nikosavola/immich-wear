@@ -51,7 +51,7 @@ sweep:
 [group('test')]
 verify:
     {{ gradle }} lintAll :wear:assembleDirectDebug :wear:assemblePlaystoreDebug :wear:assembleFdroidDebug \
-        :wear:testDirectDebugUnitTest :immich-api:test --no-daemon
+        :mobile:assembleDebug :wear:testDirectDebugUnitTest :mobile:testDebugUnitTest :immich-api:test --no-daemon
 
 # List connected adb devices, including wireless ones
 [group('device')]
