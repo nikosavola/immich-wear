@@ -32,6 +32,8 @@ android {
   defaultConfig {
     applicationId = "fi.nikosavola.immichwear"
     minSdk = 30
+    // Not 37: Android 17 then blocks servers on the home network until the user allows them, and a
+    // sign-in from the phone has no screen on the watch to ask on.
     targetSdk = 36
     // A literal, not derived from releaseNumber: F-Droid's update checker greps the build file
     // for a versionCode it can parse, and fdroidserver's regex only matches literal integers -
