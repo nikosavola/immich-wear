@@ -52,7 +52,7 @@ class WatchTasksTest(private val screen: String, private val font: Float) {
         server = DemoServer()
         val container = ApplicationProvider.getApplicationContext<TestImmichApp>().appContainer
         SingletonImageLoader.setUnsafe(
-          container.imageLoader.newBuilder().components { add(server.photos) }.build()
+          container.imageLoader.newBuilder().components { add(server.photos) }.build(),
         )
         runBlocking { container.settingsStore.save(server.url, DEMO_KEY, DEMO_EMAIL) }
       }

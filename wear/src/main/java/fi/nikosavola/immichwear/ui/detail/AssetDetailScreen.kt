@@ -281,7 +281,7 @@ private fun ZoomableAssetPhoto(
     modifier =
       Modifier.fillMaxSize()
         .clipToBounds()
-        .photoGestures(motion, captionState, rememberCoroutineScope(), onShowDetails)
+        .photoGestures(motion, captionState, rememberCoroutineScope(), onShowDetails),
   ) {
     if (isRevealing) {
       PhotoDetailsList(

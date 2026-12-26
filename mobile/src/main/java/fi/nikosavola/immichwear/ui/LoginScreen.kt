@@ -147,7 +147,7 @@ private fun LoginResultCard(uiState: LoginUiState) {
                 MaterialTheme.colorScheme.primaryContainer
               } else {
                 MaterialTheme.colorScheme.errorContainer
-              }
+              },
           ),
         modifier = Modifier.fillMaxWidth(),
       ) {

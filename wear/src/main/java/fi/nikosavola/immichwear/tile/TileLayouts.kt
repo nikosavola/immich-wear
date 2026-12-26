@@ -24,7 +24,7 @@ fun inlineImage(rgb565: ByteArray, sizePx: Int): ResourceBuilders.ImageResource 
         .setWidthPx(sizePx)
         .setHeightPx(sizePx)
         .setFormat(ResourceBuilders.IMAGE_FORMAT_RGB_565)
-        .build()
+        .build(),
     )
     .build()
 
@@ -43,7 +43,7 @@ fun photoLayout(context: Context, resourceId: String): LayoutElementBuilders.Lay
     .setWidth(DimensionBuilders.expand())
     .setHeight(DimensionBuilders.expand())
     .setModifiers(
-      ModifiersBuilders.Modifiers.Builder().setClickable(openAppClickable(context)).build()
+      ModifiersBuilders.Modifiers.Builder().setClickable(openAppClickable(context)).build(),
     )
     .addContent(
       LayoutElementBuilders.Image.Builder()
@@ -51,7 +51,7 @@ fun photoLayout(context: Context, resourceId: String): LayoutElementBuilders.Lay
         .setWidth(DimensionBuilders.expand())
         .setHeight(DimensionBuilders.expand())
         .setContentScaleMode(LayoutElementBuilders.CONTENT_SCALE_MODE_CROP)
-        .build()
+        .build(),
     )
     .build()
 
@@ -73,12 +73,12 @@ fun messageLayout(
           ModifiersBuilders.Padding.Builder()
             .setStart(DimensionBuilders.dp(MESSAGE_SIDE_PADDING_DP))
             .setEnd(DimensionBuilders.dp(MESSAGE_SIDE_PADDING_DP))
-            .build()
+            .build(),
         )
-        .build()
+        .build(),
     )
     .addContent(
-      LayoutElementBuilders.Text.Builder().setText(message).setMaxLines(MESSAGE_MAX_LINES).build()
+      LayoutElementBuilders.Text.Builder().setText(message).setMaxLines(MESSAGE_MAX_LINES).build(),
     )
     .build()
 
@@ -99,7 +99,7 @@ private fun openAppClickable(
   return ModifiersBuilders.Clickable.Builder()
     .setId(OPEN_APP_CLICKABLE_ID)
     .setOnClick(
-      ActionBuilders.LaunchAction.Builder().setAndroidActivity(activityBuilder.build()).build()
+      ActionBuilders.LaunchAction.Builder().setAndroidActivity(activityBuilder.build()).build(),
     )
     .build()
 }

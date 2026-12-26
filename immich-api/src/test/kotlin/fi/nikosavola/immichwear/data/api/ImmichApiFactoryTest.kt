@@ -114,7 +114,7 @@ class ImmichApiFactoryTest {
       server.enqueue(
         MockResponse()
           .setResponseCode(302)
-          .setHeader("Location", server.url("/redirected").toString())
+          .setHeader("Location", server.url("/redirected").toString()),
       )
       // Would be served next if the client incorrectly followed the redirect above.
       server.enqueue(MockResponse().setBody("""{"res": "pong"}"""))

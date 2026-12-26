@@ -19,14 +19,14 @@ class TileLayoutsTest {
   private val context: Context = ApplicationProvider.getApplicationContext()
 
   private fun clickableOf(
-    element: LayoutElementBuilders.LayoutElement
+    element: LayoutElementBuilders.LayoutElement,
   ): ModifiersBuilders.Clickable {
     val box = element as LayoutElementBuilders.Box
     return box.modifiers!!.clickable!!
   }
 
   private fun androidActivityOf(
-    element: LayoutElementBuilders.LayoutElement
+    element: LayoutElementBuilders.LayoutElement,
   ): ActionBuilders.AndroidActivity =
     (clickableOf(element).onClick as ActionBuilders.LaunchAction).androidActivity!!
 

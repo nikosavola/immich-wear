@@ -159,7 +159,7 @@ class ImmichRepository(
     configured {
       api
         .searchMetadata(
-          MetadataSearchRequest(size = TIMELINE_PAGE_SIZE, albumIds = listOf(albumId), page = page)
+          MetadataSearchRequest(size = TIMELINE_PAGE_SIZE, albumIds = listOf(albumId), page = page),
         )
         .assets
         .toTimelinePage()
@@ -171,7 +171,7 @@ class ImmichRepository(
       configured {
         api
           .searchMetadata(
-            MetadataSearchRequest(size = TIMELINE_PAGE_SIZE, isFavorite = true, page = page)
+            MetadataSearchRequest(size = TIMELINE_PAGE_SIZE, isFavorite = true, page = page),
           )
           .assets
           .toTimelinePage()

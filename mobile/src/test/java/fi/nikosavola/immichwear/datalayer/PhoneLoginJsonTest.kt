@@ -42,7 +42,7 @@ class PhoneLoginJsonTest {
   fun `immichJsonDecode parses a successful result with stats from the watch`() {
     val result =
       immichJsonDecode(
-        """{"success":true,"stats":{"total":7,"images":5,"videos":2}}""".encodeToByteArray()
+        """{"success":true,"stats":{"total":7,"images":5,"videos":2}}""".encodeToByteArray(),
       )
 
     assertEquals(

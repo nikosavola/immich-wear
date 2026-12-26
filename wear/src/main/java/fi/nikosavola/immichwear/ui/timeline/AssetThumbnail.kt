@@ -41,7 +41,7 @@ fun AssetThumbnail(asset: AssetDto, onClick: () -> Unit, modifier: Modifier = Mo
         .aspectRatio(1f)
         .clip(RoundedCornerShape(THUMBNAIL_CORNER_RADIUS))
         .background(MaterialTheme.colorScheme.surfaceContainer)
-        .clickable(onClick = onClick)
+        .clickable(onClick = onClick),
   ) {
     AsyncImage(
       model = thumbnailUrl(asset.id, AssetThumbnailSize.THUMBNAIL),

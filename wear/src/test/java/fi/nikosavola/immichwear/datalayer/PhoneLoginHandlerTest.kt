@@ -44,7 +44,7 @@ class PhoneLoginHandlerTest {
     settingsStore =
       SettingsStore(
         PreferenceDataStoreFactory.create(
-          produceFile = { tempFolder.newFile("settings.preferences_pb") }
+          produceFile = { tempFolder.newFile("settings.preferences_pb") },
         ),
         FakeApiKeyCipher(),
       )
@@ -103,7 +103,7 @@ class PhoneLoginHandlerTest {
     server.enqueue(
       MockResponse()
         .setBody("""{"total": 7, "images": 5, "videos": 2}""")
-        .setHeadersDelay(1, TimeUnit.SECONDS)
+        .setHeadersDelay(1, TimeUnit.SECONDS),
     )
     val handler =
       PhoneLoginHandler(repository, ApplicationProvider.getApplicationContext(), 50.milliseconds)

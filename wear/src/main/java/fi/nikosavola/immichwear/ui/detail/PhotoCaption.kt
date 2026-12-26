@@ -103,7 +103,7 @@ internal fun photoName(asset: AssetDto): String {
 @Composable
 internal fun favoriteLabel(asset: AssetDto): String =
   stringResource(
-    if (asset.isFavorite) R.string.photo_remove_favorite else R.string.photo_add_favorite
+    if (asset.isFavorite) R.string.photo_remove_favorite else R.string.photo_add_favorite,
   )
 
 @Composable
@@ -111,7 +111,7 @@ internal fun FavoriteIcon(asset: AssetDto, contentDescription: String?) {
   Icon(
     painter =
       painterResource(
-        if (asset.isFavorite) R.drawable.ic_favorite else R.drawable.ic_favorite_border
+        if (asset.isFavorite) R.drawable.ic_favorite else R.drawable.ic_favorite_border,
       ),
     contentDescription = contentDescription,
   )
@@ -136,7 +136,7 @@ internal fun PhotoCaption(
               0f to Color.Transparent,
               SCRIM_TEXT_TOP to Color.Black.copy(SCRIM_TEXT_ALPHA),
               1f to Color.Black.copy(SCRIM_ALPHA),
-            )
+            ),
           )
           .padding(top = 24.dp, bottom = 10.dp),
       horizontalAlignment = Alignment.CenterHorizontally,

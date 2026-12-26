@@ -57,7 +57,7 @@ class FavoritesScreenTest {
     settingsStore =
       SettingsStore(
         PreferenceDataStoreFactory.create(
-          produceFile = { tempFolder.newFile("settings.preferences_pb") }
+          produceFile = { tempFolder.newFile("settings.preferences_pb") },
         ),
         FakeApiKeyCipher(),
       )
@@ -114,7 +114,7 @@ class FavoritesScreenTest {
     connect()
     server.enqueue(
       MockResponse()
-        .setBody("""{"assets": {"items": [${assetJson("asset-1")}], "nextPage": null}}""")
+        .setBody("""{"assets": {"items": [${assetJson("asset-1")}], "nextPage": null}}"""),
     )
     val viewModel = PagedAssetsViewModel(repository::favorites)
     var clickedAssetId by mutableStateOf<String?>(null)

@@ -84,14 +84,14 @@ class AssetDetailScreenTest {
     SingletonImageLoader.setUnsafe(
       ImageLoader.Builder(ApplicationProvider.getApplicationContext<Context>())
         .components { add(imageFetcher) }
-        .build()
+        .build(),
     )
     server = MockWebServer()
     server.start()
     settingsStore =
       SettingsStore(
         PreferenceDataStoreFactory.create(
-          produceFile = { tempFolder.newFile("settings.preferences_pb") }
+          produceFile = { tempFolder.newFile("settings.preferences_pb") },
         ),
         FakeApiKeyCipher(),
       )
@@ -222,8 +222,8 @@ class AssetDetailScreenTest {
         .setBody(
           """{"id": "a1", "type": "IMAGE", "originalFileName": "a1.jpg", "isFavorite": false,""" +
             """ "localDateTime": "2026-01-01T00:00:00Z",""" +
-            """ "exifInfo": {"make": "Fujifilm", "model": "X-T5"}}"""
-        )
+            """ "exifInfo": {"make": "Fujifilm", "model": "X-T5"}}""",
+        ),
     )
     val viewModel = AssetDetailViewModel(repository, "a1", fetch)
 

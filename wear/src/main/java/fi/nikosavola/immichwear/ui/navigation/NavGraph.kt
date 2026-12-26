@@ -99,7 +99,7 @@ private val PagedAssetsViewModel.loaded: TimelineUiState.Loaded?
 
 @Composable
 private inline fun <reified VM : ViewModel> immichViewModel(
-  crossinline create: CreationExtras.() -> VM
+  crossinline create: CreationExtras.() -> VM,
 ): VM = viewModel(factory = viewModelFactory { initializer { create() } })
 
 @Composable
@@ -231,7 +231,7 @@ private suspend fun memoriesAsPage(repository: ImmichRepository): ImmichResult<T
   when (val result = repository.memories()) {
     is ImmichResult.Success ->
       ImmichResult.Success(
-        TimelinePage(items = result.value.flatMap { it.assets }, nextPage = null)
+        TimelinePage(items = result.value.flatMap { it.assets }, nextPage = null),
       )
     is ImmichResult.Failure -> result
   }
