@@ -5,6 +5,8 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import fi.nikosavola.immichwear.R
 import fi.nikosavola.immichwear.datalayer.LoginOutcome
@@ -22,6 +25,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 private const val SERVER_URL = "https://immich.example.com"
@@ -169,6 +173,17 @@ class LoginScreenTest {
     waitForText(string(R.string.login_send_failed))
 
     assertFieldsHold(SERVER_URL, apiKeyDots = API_KEY.length)
+  }
+
+  @Test
+  @Config(qualifiers = "w1000dp-h700dp")
+  fun `the form stays narrow and centered on a wide screen`() {
+    val viewModel = LoginViewModel(sendToWatch = { _, _ -> LoginOutcome.NoWatchFound })
+    composeRule.setContent { LoginTheme { LoginScreen(viewModel = viewModel) } }
+
+    val button = composeRule.onNodeWithText(string(R.string.login_send_button))
+    button.assertWidthIsEqualTo(480.dp)
+    button.assertLeftPositionInRootIsEqualTo(260.dp)
   }
 
   // serverUrl and apiKey must use `rememberSaveable`: plain `remember` does not survive activity
