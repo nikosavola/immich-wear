@@ -62,9 +62,9 @@ phone ones are 1080 x 1920 captures from the debug companion app on a Pixel emul
 status bar in demo mode and example values in the fields.
 
 The watch screenshots show generated pictures from a small local mock of the Immich API, never a
-real library. They were captured on the Wear OS 5 emulator (`wear5`, a large round watch),
-because the Wear OS 7 emulator image hangs at boot on this Mac. The tile screenshot is also the
-tile preview shipped in `wear/src/main/res/drawable-nodpi/tile_preview.png` (WO-V10).
+real library. They come from the release build of 0.1.7 on a Wear OS 6 emulator. The tile
+screenshot is older and is also the tile preview shipped in
+`wear/src/main/res/drawable-nodpi/tile_preview.png` (WO-V10).
 
 ### Full description
 
@@ -169,8 +169,8 @@ review, or Play asks for fixed credentials, run your own instead:
 - 0.1.5 was rejected because the companion did not connect, and the reviewer was right. Up to 0.1.6
   the release builds had neither the class of the sign-in service nor the capability that the phone
   looks for, so no release could sign in from the phone. Debug builds are not shrunk, so try the
-  sign-in with release builds on a real phone and watch before a submission. `release.yml` checks
-  that both parts are in the files it publishes.
+  sign-in with release builds before a submission, on real devices or as described under Sign-in
+  test on emulators. `release.yml` checks that both parts are in the files it publishes.
 - The splash screen is the launcher icon at 48dp on black (WO-V15). The foreground layer alone is
   dark grey and disappears on black, so the splash drawable wraps the whole launcher icon.
 - Watch and phone apps share one package name, and Play signs both with the same key (WO-G7).
@@ -178,6 +178,38 @@ review, or Play asks for fixed credentials, run your own instead:
 - The tile preview is a real capture of the tile (WO-V10).
 - The title says "Unofficial" and the description says the app is not affiliated with the Immich
   project. The icon is original and does not use the Immich logo or its flower motif.
+
+## Sign-in test on emulators
+
+A phone and a watch emulator can be linked without a Google account. Use throwaway emulators only.
+
+1. Start a Wear OS emulator and a phone emulator with a Google APIs image, not a Play Store one,
+   because the phone needs `adb root`. The Android 11 image works, the Android 9 one crashes.
+2. Play Services on the phone only starts its wearable part when a companion app is installed. An
+   empty APK with the package name `com.google.android.wearable.app` is enough.
+3. Open the Immich Wear phone app and tap Send to watch once, so that Play Services creates its
+   databases. Then add the link and stop Play Services:
+
+   ```bash
+   ID=$(adb -s PHONE shell settings get secure android_id)
+   adb -s PHONE shell "am force-stop com.google.android.gms; sqlite3 \
+     /data/data/com.google.android.gms/databases/connectionconfig.db \
+     \"insert into connectionConfigurations \
+     (androidId,name,pairedBtAddress,connectionType,role,connectionEnabled) \
+     values('$ID','network','',2,2,1)\""
+   ```
+
+4. Bridge the two and connect:
+
+   ```bash
+   adb -s PHONE forward tcp:5602 tcp:5601
+   adb -s WATCH reverse tcp:5601 tcp:5602
+   adb -s WATCH shell am broadcast -a com.google.android.gms.wearable.EMULATOR \
+     --es operation refresh-emulator-connection
+   ```
+
+5. Install the release builds of both apps with the same signature and sign in from the phone. A
+   mock server on the computer is at `http://10.0.2.2:PORT`.
 
 ## After the first upload
 
