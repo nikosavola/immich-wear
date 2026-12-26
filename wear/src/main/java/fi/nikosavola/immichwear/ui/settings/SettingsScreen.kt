@@ -55,6 +55,9 @@ import fi.nikosavola.immichwear.ui.errorMessage
 // as the only sign-in path, while "direct" (sideload/personal builds) keeps it available.
 private const val SUPPORTS_DIRECT_WATCH_LOGIN = BuildConfig.SUPPORTS_DIRECT_WATCH_LOGIN
 
+// False in the "fdroid" flavor, which has no Google Play Services to receive the phone's message.
+private const val SUPPORTS_PHONE_LOGIN = BuildConfig.SUPPORTS_PHONE_LOGIN
+
 private val MIN_TOUCH_TARGET = 48.dp
 
 private val RESULT_ICON_SIZE = 48.dp
@@ -70,6 +73,7 @@ private val FIELD_TEXT_PADDING = 12.dp
 fun SettingsScreen(
   viewModel: SettingsViewModel,
   supportsDirectLogin: Boolean = SUPPORTS_DIRECT_WATCH_LOGIN,
+  supportsPhoneLogin: Boolean = SUPPORTS_PHONE_LOGIN,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val scrollState = rememberScrollState()
@@ -121,6 +125,7 @@ fun SettingsScreen(
             onApiKeyInputChange = { apiKeyInput = it },
             onConnect = viewModel::connect,
             supportsDirectLogin = supportsDirectLogin,
+            supportsPhoneLogin = supportsPhoneLogin,
           )
         }
       }
@@ -220,6 +225,7 @@ private fun SignedOutContent(
   onApiKeyInputChange: (String) -> Unit,
   onConnect: (serverUrl: String, apiKey: String) -> Unit,
   supportsDirectLogin: Boolean,
+  supportsPhoneLogin: Boolean,
 ) {
   state.error?.let { error ->
     Text(
@@ -231,20 +237,22 @@ private fun SignedOutContent(
     )
   }
 
-  Text(
-    text =
-      stringResource(
-        if (supportsDirectLogin) {
-          R.string.settings_companion_app_hint
-        } else {
-          R.string.settings_companion_app_required
-        }
-      ),
-    style = MaterialTheme.typography.bodySmall,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    textAlign = TextAlign.Center,
-    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-  )
+  if (supportsPhoneLogin) {
+    Text(
+      text =
+        stringResource(
+          if (supportsDirectLogin) {
+            R.string.settings_companion_app_hint
+          } else {
+            R.string.settings_companion_app_required
+          }
+        ),
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      textAlign = TextAlign.Center,
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+    )
+  }
 
   // The fields below only exist in the "direct" build flavor - see SUPPORTS_DIRECT_WATCH_LOGIN.
   if (supportsDirectLogin) {
