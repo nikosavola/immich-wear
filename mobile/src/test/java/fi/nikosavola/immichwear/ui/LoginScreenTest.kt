@@ -1,10 +1,12 @@
 package fi.nikosavola.immichwear.ui
 
 import android.content.Context
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -130,6 +132,43 @@ class LoginScreenTest {
     composeRule.onNodeWithText(string(R.string.login_send_button)).performClick()
 
     waitForText(string(R.string.login_send_failed))
+  }
+
+  private fun assertFieldsHold(serverUrl: String, apiKeyDots: Int) {
+    val fields = composeRule.onAllNodes(hasSetTextAction())
+    fields[0].assert(hasText(serverUrl))
+    // The key is masked.
+    fields[1].assert(hasText("\u2022".repeat(apiKeyDots)))
+  }
+
+  @Test
+  fun `the details leave the form once the watch is connected`() {
+    val restorationTester = StateRestorationTester(composeRule)
+    val viewModel = LoginViewModel(sendToWatch = { _, _ -> LoginOutcome.Success(stats = null) })
+    restorationTester.setContent { LoginTheme { LoginScreen(viewModel = viewModel) } }
+    typeServerUrlAndApiKey(SERVER_URL, API_KEY)
+
+    composeRule.onNodeWithText(string(R.string.login_send_button)).performClick()
+    waitForText(string(R.string.login_success))
+
+    assertFieldsHold("", apiKeyDots = 0)
+
+    // Rotating the phone must not clear what is typed for another watch.
+    typeServerUrlAndApiKey(SERVER_URL, API_KEY)
+    restorationTester.emulateSavedInstanceStateRestore()
+    assertFieldsHold(SERVER_URL, apiKeyDots = API_KEY.length)
+  }
+
+  @Test
+  fun `the details stay for another try when the sign-in fails`() {
+    val viewModel = LoginViewModel(sendToWatch = { _, _ -> LoginOutcome.SendFailed })
+    composeRule.setContent { LoginTheme { LoginScreen(viewModel = viewModel) } }
+    typeServerUrlAndApiKey(SERVER_URL, API_KEY)
+
+    composeRule.onNodeWithText(string(R.string.login_send_button)).performClick()
+    waitForText(string(R.string.login_send_failed))
+
+    assertFieldsHold(SERVER_URL, apiKeyDots = API_KEY.length)
   }
 
   // serverUrl and apiKey must use `rememberSaveable`: plain `remember` does not survive activity
