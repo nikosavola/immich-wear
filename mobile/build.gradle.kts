@@ -30,7 +30,7 @@ android {
     // physical device (phone or watch) each is installed on. See PhoneLoginContract.kt.
     applicationId = "fi.nikosavola.immichwear"
     minSdk = 26
-    targetSdk = 36
+    targetSdk = 37
     // See gradle.properties - kept distinct from :wear's versionCode via that module's +1000
     // offset.
     versionCode = property("releaseNumber").toString().toInt()
