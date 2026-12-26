@@ -123,6 +123,7 @@ class EndToEndFlowTest {
   // photo, not re-litigating interaction details already covered elsewhere.
   @Test
   fun `connect, browse the timeline, and open an asset`() {
+    assumeFormOnWatch()
     // Home starts signed out.
     waitForText(string(R.string.home_not_connected))
 
