@@ -3,10 +3,7 @@ package fi.nikosavola.immichwear.datalayer
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-// toOutcome() is the one piece of WatchLoginSender that's a pure function of the watch's raw
-// reply bytes - the rest is a real MessageClient/CapabilityClient round trip, which needs Play
-// Services and is exercised on-device instead (see the real-device verification in this feature's
-// history, not an automated test here).
+// The exchange itself is in ExchangeLoginTest. Looking up the watch needs Play Services.
 class WatchLoginSenderTest {
   @Test
   fun `toOutcome maps a successful reply with stats`() {
