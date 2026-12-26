@@ -30,11 +30,11 @@ jobs:
           cache: 'gradle'
       # ubuntu-latest's preinstalled SDK platforms drift with runner image updates, and AGP will
       # not auto-download a missing compileSdk platform, so pin the exact packages this build
-      # needs (compileSdk 36 / build-tools 36.0.0) instead of relying on whatever is preinstalled.
+      # needs (compileSdk 37.2 / build-tools 37.0.0) instead of relying on whatever is preinstalled.
       - name: Set up Android SDK
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
-          packages: 'platforms;android-36 build-tools;36.0.0'
+          packages: 'platforms;android-37.2 build-tools;37.0.0'
       - name: Run Codebase Verification (Lint & Format Checks)
         run: ./gradlew lintAll --no-daemon
   test:
@@ -54,14 +54,14 @@ jobs:
           distribution: 'temurin'
           cache: 'gradle'
       # See the comment in the verify job: assembleDebug/testDebugUnitTest also configure AGP,
-      # which needs compileSdk 36 resolvable. testDebugUnitTest covers everything: plain JVM unit
+      # which needs the compileSdk platform. testDebugUnitTest covers everything: plain JVM unit
       # tests, per-screen Robolectric Compose tests, and the end-to-end flow test - none of them
       # need an emulator. The tests of the on-watch sign-in form skip themselves in "playstore",
       # which has none. Every flavor saves its screens to the same place, so "direct" comes last.
       - name: Set up Android SDK
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
-          packages: 'platforms;android-36 build-tools;36.0.0'
+          packages: 'platforms;android-37.2 build-tools;37.0.0'
       - name: Build and Run Unit Tests
         # koverXmlReportDirectDebug/koverXmlReportDebug depend on their module's test task, so this
         # both runs every suite and generates the coverage reports Codecov and build.gradle.kts's

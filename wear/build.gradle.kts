@@ -27,7 +27,7 @@ fun keystoreProp(key: String): String? = keystoreProps.getProperty(key) ?: Syste
 
 android {
   namespace = "fi.nikosavola.immichwear"
-  compileSdk = 36
+  compileSdk { version = release(37) { minorApiLevel = 2 } }
 
   defaultConfig {
     applicationId = "fi.nikosavola.immichwear"
@@ -156,6 +156,8 @@ dependencies {
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.activity.compose)
 
+  // The test libraries bring a newer Compose UI than Wear's own, and foundation has to match it.
+  implementation(libs.compose.foundation)
   implementation(libs.wear.compose.material3)
   implementation(libs.wear.compose.foundation)
   implementation(libs.wear.compose.navigation)

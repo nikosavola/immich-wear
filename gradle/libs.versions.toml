@@ -1,26 +1,26 @@
 [versions]
 agp = "9.7.0-alpha01"
 kotlin = "2.5.0"
-wear-compose = "1.6.2"
+wear-compose = "1.8.0-beta01"
 wear-tiles = "1.6.2"
 wear-protolayout = "1.4.2"
-coroutines = "1.9.0"
-serialization-json = "1.9.0"
-androidx-core-ktx = "1.17.0"
+coroutines = "1.12.0-rc01"
+serialization-json = "1.13.0"
+androidx-core-ktx = "1.20.0"
 androidx-core-splashscreen = "1.2.0"
-androidx-lifecycle-runtime-ktx = "2.9.3"
-androidx-activity-compose = "1.10.1"
-compose-ui = "1.9.0"
-compose-material3 = "1.4.0"
-play-services-wearable = "18.2.0"
-coroutines-play-services = "1.9.0"
+androidx-lifecycle-runtime-ktx = "2.12.0-rc01"
+androidx-activity-compose = "1.14.0-alpha03"
+compose-ui = "1.14.0-alpha03"
+compose-material3 = "1.6.0-alpha03"
+play-services-wearable = "20.0.1"
+coroutines-play-services = "1.12.0-rc01"
 junit = "4.13.2"
 retrofit = "3.0.0"
-okhttp = "4.12.0"
-coil = "3.5.0"
-datastore-preferences = "1.2.1"
-robolectric = "4.16.1"
-androidx-test-core = "1.7.0"
+okhttp = "5.5.1"
+coil = "3.7.0"
+datastore-preferences = "1.4.0-alpha01"
+robolectric = "4.18.1"
+androidx-test-core = "1.8.0-alpha04"
 ktfmt = "0.29.0"
 ktlint = "15.0.1"
 detekt = "2.0.0-alpha.8"
@@ -48,7 +48,8 @@ wear-protolayout-core = { group = "androidx.wear.protolayout", name = "protolayo
 play-services-wearable = { group = "com.google.android.gms", name = "play-services-wearable", version.ref = "play-services-wearable" }
 kotlinx-coroutines-play-services = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-play-services", version.ref = "coroutines-play-services" }
 
-# Phone (non-Wear) Compose Material3, for the :mobile companion app only.
+# Foundation is for :wear, the others are the phone Compose of the :mobile companion app.
+compose-foundation = { group = "androidx.compose.foundation", name = "foundation", version.ref = "compose-ui" }
 compose-ui = { group = "androidx.compose.ui", name = "ui", version.ref = "compose-ui" }
 compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling", version.ref = "compose-ui" }
 compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview", version.ref = "compose-ui" }

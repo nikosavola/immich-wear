@@ -22,7 +22,7 @@ fun keystoreProp(key: String): String? = keystoreProps.getProperty(key) ?: Syste
 
 android {
   namespace = "fi.nikosavola.immichwear"
-  compileSdk = 36
+  compileSdk { version = release(37) { minorApiLevel = 2 } }
 
   defaultConfig {
     // Must exactly match :wear's applicationId - the Wear OS Data Layer API (MessageClient) only
