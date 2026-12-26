@@ -14,8 +14,10 @@ class MainActivity : ComponentActivity() {
     installSplashScreen()
     super.onCreate(savedInstanceState)
     val appContainer = (application as ImmichApp).appContainer
-    val startDestination =
-      intent.getStringExtra(ImmichRoutes.EXTRA_START_DESTINATION) ?: ImmichRoutes.HOME
+    // Any app can start this activity, and the nav graph throws on a route it doesn't have.
+    val opensSettings =
+      intent.getStringExtra(ImmichRoutes.EXTRA_START_DESTINATION) == ImmichRoutes.SETTINGS
+    val startDestination = if (opensSettings) ImmichRoutes.SETTINGS else ImmichRoutes.HOME
     setContent { ImmichTheme { ImmichNavHost(appContainer, startDestination = startDestination) } }
   }
 }
