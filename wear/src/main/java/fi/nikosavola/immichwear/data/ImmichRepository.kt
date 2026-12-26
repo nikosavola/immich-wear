@@ -13,12 +13,13 @@ import fi.nikosavola.immichwear.data.api.dto.UserDto
 import java.io.IOException
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import retrofit2.HttpException
 
@@ -58,18 +59,12 @@ class ImmichRepository(
   private val settingsPrimed: Deferred<Settings> = CompletableDeferred(Settings()),
   private val onAccountGone: suspend () -> Unit = {},
 ) {
-  // Bumped by clearCache() (sign-out, connecting to a - possibly different - server) so a fetch
-  // already in flight for the previous account can't write its response into the cache after
-  // clearing: cachedFirstPage captures the generation before fetching and skips the save if it has
-  // since moved on. An AtomicInteger, not a plain var, since ViewModels on different screens can
-  // call timeline()/favorites() concurrently from different coroutines.
-  private val cacheGeneration = AtomicInteger()
+  // Counts the accounts, guarded by cacheLock. A fetch remembers the one it started in, and its
+  // answer is only saved while that is still the current one.
+  private var cacheGeneration = 0
 
-  // Guards clearCache() and cachedFirstPage's generation-check-then-save as one critical section:
-  // without this, a save() could still start after the check saw a matching generation but finish
-  // after a concurrent clearCache() already ran, recreating the very cache entry that clear() just
-  // deleted. Never held across fetch() itself - only the network call is allowed to run unlocked,
-  // so unrelated fetches on other screens don't serialize behind each other.
+  // Held while the account changes, so nobody reads or saves the last one's photos in between.
+  // Never held across a fetch, so that requests of different screens don't wait for each other.
   private val cacheLock = Mutex()
 
   private val favoriteChanges = ConcurrentHashMap<String, Boolean>()
@@ -94,27 +89,29 @@ class ImmichRepository(
     val probe = createImmichClients(apiKey = { apiKey }, serverBaseUrl = { serverUrl })
     val userResult = runCatchingImmich { probe.api.getCurrentUser() }
     if (userResult is ImmichResult.Success) {
-      // A different account's cached photos must never surface as this account's offline
-      // fallback, even briefly before the first real fetch completes.
-      clearCache()
-      settingsStore.save(serverUrl, apiKey, userResult.value.email)
-      onAccountGone()
+      changeAccount { settingsStore.save(serverUrl, apiKey, userResult.value.email) }
     }
     return userResult
   }
 
-  suspend fun signOut() {
-    clearCache()
-    settingsStore.clear()
-    onAccountGone()
-  }
+  suspend fun signOut() = changeAccount { settingsStore.clear() }
 
-  private suspend fun clearCache() {
-    cacheLock.withLock {
-      cacheGeneration.incrementAndGet()
-      assetCache.clear()
-      favoriteChanges.clear()
+  // Not cancellable: leaving the screen halfway would keep the photos of the last account.
+  private suspend fun changeAccount(change: suspend () -> Unit) =
+    withContext(NonCancellable) {
+      cacheLock.withLock {
+        change()
+        cacheGeneration++
+        assetCache.clear()
+        favoriteChanges.clear()
+      }
+      onAccountGone()
     }
+
+  private suspend fun currentGeneration(): Int = cacheLock.withLock { cacheGeneration }
+
+  private suspend fun loadCached(key: String): List<AssetDto>? = cacheLock.withLock {
+    assetCache.load(key)
   }
 
   /**
@@ -145,7 +142,7 @@ class ImmichRepository(
       api.searchMetadata(MetadataSearchRequest(size = 1)).assets.items.firstOrNull()
     }
     if (result is ImmichResult.Failure && result.error.looksOffline) {
-      val cached = assetCache.load(TIMELINE_CACHE_KEY)?.firstOrNull()
+      val cached = loadCached(TIMELINE_CACHE_KEY)?.firstOrNull()
       if (cached != null) return ImmichResult.Success(cached, fromCache = true)
     }
     return result
@@ -186,12 +183,12 @@ class ImmichRepository(
    * assets. Not paginated: the server returns the whole day's set in one response.
    */
   suspend fun memories(): ImmichResult<List<MemoryDto>> {
-    val generationBeforeFetch = cacheGeneration.get()
+    val generationBeforeFetch = currentGeneration()
     val result = configured { api.getMemories(LocalDate.now().toString()) }
     if (result is ImmichResult.Success) {
       val first = result.value.firstNotNullOfOrNull { it.assets.firstOrNull() }
       cacheLock.withLock {
-        if (cacheGeneration.get() == generationBeforeFetch) {
+        if (cacheGeneration == generationBeforeFetch) {
           if (first != null) {
             assetCache.save(MEMORIES_CACHE_KEY, listOf(first))
           } else {
@@ -204,7 +201,7 @@ class ImmichRepository(
   }
 
   /** Whether there were memories the last time they were asked for. */
-  suspend fun expectsMemories(): Boolean = assetCache.load(MEMORIES_CACHE_KEY) != null
+  suspend fun expectsMemories(): Boolean = loadCached(MEMORIES_CACHE_KEY) != null
 
   /** Library-wide photo/video counts, e.g. for the companion phone app's post-login summary. */
   suspend fun assetStatistics(): ImmichResult<AssetStatsResponseDto> = configured {
@@ -248,16 +245,12 @@ class ImmichRepository(
     fetch: suspend () -> ImmichResult<TimelinePage>,
   ): ImmichResult<TimelinePage> {
     if (page != null && page > 1) return fetch()
-    val generationBeforeFetch = cacheGeneration.get()
+    val generationBeforeFetch = currentGeneration()
     val result = fetch()
     return when {
       result is ImmichResult.Success -> {
-        // A sign-out/reconnect that ran while this fetch was in flight already cleared the cache
-        // for a reason - writing this (possibly different account's) response back in would defeat
-        // that. Locked jointly with clearCache() so a clear can't land between this check and the
-        // save/remove actually completing.
         cacheLock.withLock {
-          if (cacheGeneration.get() == generationBeforeFetch) {
+          if (cacheGeneration == generationBeforeFetch) {
             if (result.value.items.isNotEmpty()) {
               assetCache.save(cacheKey, result.value.items)
             } else {
@@ -271,7 +264,7 @@ class ImmichRepository(
         result
       }
       result is ImmichResult.Failure && result.error.looksOffline -> {
-        val cached = assetCache.load(cacheKey)?.takeIf { it.isNotEmpty() }
+        val cached = loadCached(cacheKey)?.takeIf { it.isNotEmpty() }
         if (cached != null) {
           ImmichResult.Success(TimelinePage(items = cached, nextPage = null), fromCache = true)
         } else {
