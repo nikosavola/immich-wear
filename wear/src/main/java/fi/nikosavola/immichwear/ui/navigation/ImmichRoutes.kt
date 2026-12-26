@@ -1,5 +1,7 @@
 package fi.nikosavola.immichwear.ui.navigation
 
+import android.net.Uri
+
 /**
  * Route names as constants (not scattered string literals) so new destinations extend this cleanly.
  */
@@ -13,7 +15,7 @@ object ImmichRoutes {
   const val TIMELINE = "timeline"
   const val FAVORITES = "favorites"
   const val ALBUMS = "albums"
-  const val ALBUM_DETAIL_PATTERN = "albumDetail/{albumId}"
+  const val ALBUM_DETAIL_PATTERN = "albumDetail/{albumId}?name={albumName}"
 
   // `source` tells AssetDetailDestination which paginated list to re-query for the sibling assets
   // used by next/previous paging - "timeline", "favorites", "memory", or "album:<albumId>" for a
@@ -39,7 +41,7 @@ object ImmichRoutes {
   fun albumIdFromSource(source: String): String? =
     source.takeIf { it.startsWith(SOURCE_ALBUM_PREFIX) }?.removePrefix(SOURCE_ALBUM_PREFIX)
 
-  fun albumDetail(albumId: String) = "albumDetail/$albumId"
+  fun albumDetail(albumId: String, name: String) = "albumDetail/$albumId?name=${Uri.encode(name)}"
 
   private fun assetDetail(source: String, assetId: String) = "assetDetail/$source/$assetId"
 }

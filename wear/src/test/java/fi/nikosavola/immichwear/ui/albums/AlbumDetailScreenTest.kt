@@ -11,11 +11,10 @@ import fi.nikosavola.immichwear.data.FakeApiKeyCipher
 import fi.nikosavola.immichwear.data.ImmichRepository
 import fi.nikosavola.immichwear.data.SettingsStore
 import fi.nikosavola.immichwear.data.api.createImmichClients
+import fi.nikosavola.immichwear.ui.timeline.PagedAssetsViewModel
 import kotlinx.coroutines.runBlocking
-import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
-import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -73,51 +72,31 @@ class AlbumDetailScreenTest {
     }
   }
 
-  // AlbumDetailViewModel fires the assets search and the album-metadata fetch concurrently from
-  // init{}, so pairing them with plain FIFO enqueue() calls (as most other tests do) is a race:
-  // whichever request happens to arrive first gets whichever response was enqueued first,
-  // regardless of which endpoint it actually hit. Routing by path removes that race.
-  private fun routeByPath(assetsBody: String, albumBody: String) {
-    server.dispatcher =
-      object : Dispatcher() {
-        override fun dispatch(request: RecordedRequest): MockResponse =
-          if (request.path == "/api/search/metadata") {
-            MockResponse().setBody(assetsBody)
-          } else {
-            MockResponse().setBody(albumBody)
-          }
-      }
+  private fun showAlbum(name: String) {
+    server.enqueue(MockResponse().setBody("""{"assets": {"items": [], "nextPage": null}}"""))
+    val viewModel = PagedAssetsViewModel { page -> repository.albumAssets("al1", page) }
+    composeRule.setContent {
+      AlbumDetailScreen(
+        albumName = name,
+        viewModel = viewModel,
+        onAssetClick = {},
+        onNavigateToSettings = {},
+      )
+    }
   }
 
   @Test
-  fun `the header shows the album name once it loads, alongside its assets`() {
-    routeByPath(
-      assetsBody =
-        """{"assets": {"items": [{"id": "a1", "type": "IMAGE", "originalFileName": "a1.jpg",""" +
-          """ "localDateTime": "2026-01-01T00:00:00Z"}], "nextPage": null}}""",
-      albumBody = """{"id": "al1", "albumName": "Vacation", "assetCount": 1}""",
-    )
-    val viewModel = AlbumDetailViewModel(repository, "al1")
+  fun `an empty album shows the album-specific empty-state message under its name`() {
+    showAlbum("Vacation")
 
-    composeRule.setContent {
-      AlbumDetailScreen(viewModel = viewModel, onAssetClick = {}, onNavigateToSettings = {})
-    }
-
+    waitForText(string(R.string.albums_detail_empty))
     waitForText("Vacation")
   }
 
   @Test
-  fun `an empty album shows the album-specific empty-state message`() {
-    routeByPath(
-      assetsBody = """{"assets": {"items": [], "nextPage": null}}""",
-      albumBody = """{"id": "al1", "albumName": "Vacation", "assetCount": 0}""",
-    )
-    val viewModel = AlbumDetailViewModel(repository, "al1")
+  fun `an album without a name has the general title`() {
+    showAlbum("")
 
-    composeRule.setContent {
-      AlbumDetailScreen(viewModel = viewModel, onAssetClick = {}, onNavigateToSettings = {})
-    }
-
-    waitForText(string(R.string.albums_detail_empty))
+    waitForText(string(R.string.albums_title))
   }
 }

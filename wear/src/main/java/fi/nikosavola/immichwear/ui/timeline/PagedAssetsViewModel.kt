@@ -13,11 +13,10 @@ import kotlinx.coroutines.launch
 /**
  * Backs any [TimelineUiState]-driven grid - the all-photos Timeline and per-album grids only differ
  * in which repository call fetches their pages, so that call is the only thing this class takes as
- * a parameter. [AlbumDetailViewModel] subclasses this to add its album-name fetch.
+ * a parameter.
  */
-open class PagedAssetsViewModel(
-  private val fetch: suspend (page: Int?) -> ImmichResult<TimelinePage>
-) : ViewModel() {
+class PagedAssetsViewModel(private val fetch: suspend (page: Int?) -> ImmichResult<TimelinePage>) :
+  ViewModel() {
   private val mutableUiState = MutableStateFlow<TimelineUiState>(TimelineUiState.Loading)
   val uiState: StateFlow<TimelineUiState> = mutableUiState.asStateFlow()
 

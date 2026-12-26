@@ -153,8 +153,6 @@ class ImmichRepository(
 
   suspend fun albums(): ImmichResult<List<AlbumDto>> = configured { api.getAlbums() }
 
-  suspend fun album(albumId: String): ImmichResult<AlbumDto> = configured { api.getAlbum(albumId) }
-
   /**
    * Fetches one page of an album's assets, newest first. The album-by-id endpoint does not return
    * assets inline on this server version, so this scopes the same search used by [timeline] with
