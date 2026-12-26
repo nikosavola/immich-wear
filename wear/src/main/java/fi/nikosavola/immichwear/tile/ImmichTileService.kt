@@ -14,13 +14,15 @@ import coil3.request.SuccessResult
 import com.google.common.util.concurrent.ListenableFuture
 import fi.nikosavola.immichwear.ImmichApp
 import fi.nikosavola.immichwear.R
+import fi.nikosavola.immichwear.data.ImmichError
 import fi.nikosavola.immichwear.data.ImmichResult
-import fi.nikosavola.immichwear.data.TimelinePage
 import fi.nikosavola.immichwear.data.api.AssetThumbnailSize
 import fi.nikosavola.immichwear.data.api.dto.AssetDto
 import fi.nikosavola.immichwear.data.api.thumbnailUrl
 import fi.nikosavola.immichwear.di.AppContainer
+import fi.nikosavola.immichwear.ui.errorMessage
 import fi.nikosavola.immichwear.ui.navigation.ImmichRoutes
+import fi.nikosavola.immichwear.ui.requiresReconnect
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
@@ -118,7 +120,7 @@ class ImmichTileService : TileService() {
     return future
   }
 
-  private suspend fun buildTile(appContainer: AppContainer): TileBuilders.Tile {
+  internal suspend fun buildTile(appContainer: AppContainer): TileBuilders.Tile {
     val settings = appContainer.settingsStore.currentSettings()
     val rootLayout =
       if (settings.serverUrl == null || settings.apiKey == null) {
@@ -129,15 +131,9 @@ class ImmichTileService : TileService() {
           startDestination = ImmichRoutes.SETTINGS,
         )
       } else {
-        val asset = pickRandomAsset(appContainer)
-        val bitmap = asset?.let { fetchThumbnail(appContainer, it) }
-        if (asset != null && bitmap != null) {
-          val resourceId = "$PHOTO_RESOURCE_ID_PREFIX${asset.id}"
-          pendingPhoto = PendingPhoto(resourceId, toRgb565Bytes(bitmap))
-          photoLayout(this, resourceId)
-        } else {
-          pendingPhoto = null
-          messageLayout(this, getString(R.string.error_offline))
+        when (val picked = pickRandomAsset(appContainer)) {
+          is ImmichResult.Success -> assetLayout(appContainer, picked.value)
+          is ImmichResult.Failure -> errorLayout(picked.error)
         }
       }
 
@@ -156,17 +152,41 @@ class ImmichTileService : TileService() {
       .build()
   }
 
-  // Null if fetching both favorites and the timeline failed, or the library is empty.
-  private suspend fun pickRandomAsset(appContainer: AppContainer): AssetDto? {
-    val favorites = randomFrom(appContainer.repository.favorites())
-    return favorites ?: randomFrom(appContainer.repository.timeline())
+  private suspend fun assetLayout(
+    appContainer: AppContainer,
+    asset: AssetDto?,
+  ): LayoutElementBuilders.LayoutElement {
+    val bitmap = asset?.let { fetchThumbnail(appContainer, it) }
+    if (asset == null || bitmap == null) {
+      pendingPhoto = null
+      val message = if (asset == null) R.string.timeline_empty else R.string.error_offline
+      return messageLayout(this, getString(message))
+    }
+    val resourceId = "$PHOTO_RESOURCE_ID_PREFIX${asset.id}"
+    pendingPhoto = PendingPhoto(resourceId, toRgb565Bytes(bitmap))
+    return photoLayout(this, resourceId)
   }
 
-  private fun randomFrom(result: ImmichResult<TimelinePage>): AssetDto? =
-    when (result) {
-      is ImmichResult.Success -> result.value.items.randomOrNull()
-      is ImmichResult.Failure -> null
+  private fun errorLayout(error: ImmichError): LayoutElementBuilders.LayoutElement {
+    pendingPhoto = null
+    return messageLayout(
+      this,
+      errorMessage(this, error),
+      startDestination = ImmichRoutes.SETTINGS.takeIf { requiresReconnect(error) },
+    )
+  }
+
+  // Null for an empty library.
+  private suspend fun pickRandomAsset(appContainer: AppContainer): ImmichResult<AssetDto?> {
+    val favorites = appContainer.repository.favorites()
+    if (favorites is ImmichResult.Success && favorites.value.items.isNotEmpty()) {
+      return ImmichResult.Success(favorites.value.items.random())
     }
+    return when (val recent = appContainer.repository.timeline()) {
+      is ImmichResult.Success -> ImmichResult.Success(recent.value.items.randomOrNull())
+      is ImmichResult.Failure -> recent
+    }
+  }
 
   private suspend fun fetchThumbnail(appContainer: AppContainer, asset: AssetDto): Bitmap? {
     val request =
