@@ -21,6 +21,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,12 +36,23 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fi.nikosavola.immichwear.R
 import fi.nikosavola.immichwear.datalayer.LoginOutcome
+import kotlinx.coroutines.flow.drop
 
 @Composable
 fun LoginScreen(viewModel: LoginViewModel) {
   val uiState by viewModel.uiState.collectAsState()
   var serverUrl by rememberSaveable { mutableStateOf("") }
   var apiKey by rememberSaveable { mutableStateOf("") }
+
+  // The first state is dropped, because after a rotation it is the result of an earlier send.
+  LaunchedEffect(viewModel) {
+    viewModel.uiState.drop(1).collect { state ->
+      if (state is LoginUiState.Result && state.outcome is LoginOutcome.Success) {
+        serverUrl = ""
+        apiKey = ""
+      }
+    }
+  }
 
   Scaffold { contentPadding ->
     Column(
@@ -53,17 +65,7 @@ fun LoginScreen(viewModel: LoginViewModel) {
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-      Text(
-        text = stringResource(R.string.login_title),
-        style = MaterialTheme.typography.headlineMedium,
-        textAlign = TextAlign.Center,
-      )
-      Text(
-        text = stringResource(R.string.login_subtitle),
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-      )
+      LoginHeader()
 
       Spacer(modifier = Modifier.height(8.dp))
 
@@ -99,6 +101,21 @@ fun LoginScreen(viewModel: LoginViewModel) {
       LoginResultCard(uiState)
     }
   }
+}
+
+@Composable
+private fun LoginHeader() {
+  Text(
+    text = stringResource(R.string.login_title),
+    style = MaterialTheme.typography.headlineMedium,
+    textAlign = TextAlign.Center,
+  )
+  Text(
+    text = stringResource(R.string.login_subtitle),
+    style = MaterialTheme.typography.bodyLarge,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    textAlign = TextAlign.Center,
+  )
 }
 
 @Composable
