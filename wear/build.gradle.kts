@@ -57,14 +57,20 @@ android {
   flavorDimensions += "distribution"
   productFlavors {
     create("direct") { dimension = "distribution" }
-    create("fdroid") { dimension = "distribution" }
+    create("fdroid") {
+      dimension = "distribution"
+      buildConfigField("boolean", "SUPPORTS_PHONE_LOGIN", "false")
+    }
     create("playstore") {
       dimension = "distribution"
       buildConfigField("boolean", "SUPPORTS_DIRECT_WATCH_LOGIN", "false")
       manifestPlaceholders["wearableStandalone"] = "false"
     }
   }
-  defaultConfig { buildConfigField("boolean", "SUPPORTS_DIRECT_WATCH_LOGIN", "true") }
+  defaultConfig {
+    buildConfigField("boolean", "SUPPORTS_DIRECT_WATCH_LOGIN", "true")
+    buildConfigField("boolean", "SUPPORTS_PHONE_LOGIN", "true")
+  }
 
   // The phone-companion login path (PhoneLoginListenerService + its manifest entry + the
   // CapabilityClient resource it needs) is shared, byte-for-byte, by "direct" and "playstore" but

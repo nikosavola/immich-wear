@@ -185,7 +185,9 @@ class SettingsScreenTest {
   fun `playstore flavor hides direct entry and shows the companion-app-required message`() {
     val viewModel = SettingsViewModel(repository, settingsStore)
 
-    composeRule.setContent { SettingsScreen(viewModel = viewModel, supportsDirectLogin = false) }
+    composeRule.setContent {
+      SettingsScreen(viewModel = viewModel, supportsDirectLogin = false, supportsPhoneLogin = true)
+    }
 
     waitForText(string(R.string.settings_companion_app_required))
     composeRule.onAllNodesWithText(string(R.string.settings_server_url_label)).assertCountEquals(0)
@@ -196,10 +198,24 @@ class SettingsScreenTest {
   fun `direct flavor shows the companion-app hint alongside the entry fields`() {
     val viewModel = SettingsViewModel(repository, settingsStore)
 
-    composeRule.setContent { SettingsScreen(viewModel = viewModel, supportsDirectLogin = true) }
+    composeRule.setContent {
+      SettingsScreen(viewModel = viewModel, supportsDirectLogin = true, supportsPhoneLogin = true)
+    }
 
     waitForText(string(R.string.settings_companion_app_hint))
     composeRule.onNodeWithText(string(R.string.settings_connect_button)).assertIsNotEnabled()
+  }
+
+  @Test
+  fun `a build the phone can't sign in to doesn't recommend the companion app`() {
+    val viewModel = SettingsViewModel(repository, settingsStore)
+
+    composeRule.setContent {
+      SettingsScreen(viewModel = viewModel, supportsDirectLogin = true, supportsPhoneLogin = false)
+    }
+
+    waitForText(string(R.string.settings_server_url_label))
+    composeRule.onAllNodesWithText("companion", substring = true).assertCountEquals(0)
   }
 
   @Test

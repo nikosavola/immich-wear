@@ -3,6 +3,7 @@ package fi.nikosavola.immichwear
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,6 +24,9 @@ class ManifestComponentsTest {
     val missing = names.filter { runCatching { Class.forName(it) }.isFailure }
 
     assertTrue("Declared but not compiled: $missing", missing.isEmpty())
-    assertTrue(names.any { it.endsWith(".PhoneLoginListenerService") })
+    assertEquals(
+      BuildConfig.SUPPORTS_PHONE_LOGIN,
+      names.any { it.endsWith(".PhoneLoginListenerService") },
+    )
   }
 }
