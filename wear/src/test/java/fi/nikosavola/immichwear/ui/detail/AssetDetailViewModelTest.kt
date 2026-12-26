@@ -20,8 +20,10 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -49,6 +51,7 @@ class AssetDetailViewModelTest {
 
   private lateinit var server: MockWebServer
   private lateinit var repository: ImmichRepository
+  private val viewModels = mutableListOf<AssetDetailViewModel>()
 
   // Held closed to keep GET /assets/a1 (the EXIF fetch) in flight for as long as a test needs.
   private val assetGate = CountDownLatch(1)
@@ -108,6 +111,8 @@ class AssetDetailViewModelTest {
   fun tearDown() {
     assetGate.countDown()
     favoriteGate.countDown()
+    // A request that outlives its test resumes on a Main that is gone, and fails a later test.
+    runBlocking { viewModels.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() } }
     server.shutdown()
     Dispatchers.resetMain()
   }
@@ -128,7 +133,14 @@ class AssetDetailViewModelTest {
     ImmichResult.Success(TimelinePage(items = ids.map(::asset), nextPage = null))
 
   private fun viewModel(fetch: suspend (Int?) -> ImmichResult<TimelinePage> = { page("a1") }) =
-    AssetDetailViewModel(repository, "a1", fetch)
+    viewModelOf("a1", fetch)
+
+  private fun viewModelOf(
+    openedId: String,
+    fetch: suspend (Int?) -> ImmichResult<TimelinePage>,
+    shown: TimelineUiState.Loaded? = null,
+    savedState: SavedStateHandle = SavedStateHandle(),
+  ) = AssetDetailViewModel(repository, openedId, fetch, shown, savedState).also { viewModels += it }
 
   private suspend fun AssetDetailViewModel.awaitLoaded(
     predicate: (AssetDetailUiState.Loaded) -> Boolean = { true }
@@ -197,7 +209,7 @@ class AssetDetailViewModelTest {
   fun `the viewer opens at any depth of the list it came from without fetching it again`() =
     runBlocking {
       val shown = TimelineUiState.Loaded(List(40) { asset("a$it") }, nextPage = 3)
-      val viewModel = AssetDetailViewModel(repository, "a35", { error("fetched page $it") }, shown)
+      val viewModel = viewModelOf("a35", { error("fetched page $it") }, shown)
 
       val state = viewModel.awaitLoaded()
 
@@ -214,7 +226,7 @@ class AssetDetailViewModelTest {
       pages += it
       if (pages.size == 1) ImmichResult.Failure(ImmichError.Offline) else page("a7")
     }
-    val viewModel = AssetDetailViewModel(repository, "a0", fetch, shown)
+    val viewModel = viewModelOf("a0", fetch, shown)
     viewModel.awaitLoaded()
 
     viewModel.onPageSettled(0).join()
@@ -228,7 +240,7 @@ class AssetDetailViewModelTest {
   fun `a failed next page can be tried again without leaving the photo`() = runBlocking {
     val results = ArrayDeque(listOf(ImmichResult.Failure(ImmichError.Offline), page("a7")))
     val shown = TimelineUiState.Loaded(listOf(asset("a1")), nextPage = 2)
-    val viewModel = AssetDetailViewModel(repository, "a1", { results.removeFirst() }, shown)
+    val viewModel = viewModelOf("a1", { results.removeFirst() }, shown)
 
     viewModel.onPageSettled(0).join()
     assertTrue(viewModel.awaitLoaded().loadMoreFailed)
@@ -242,7 +254,7 @@ class AssetDetailViewModelTest {
   @Test
   fun `photos newer than the opened one go before it`() = runBlocking {
     val shown = TimelineUiState.Loaded(listOf(asset("a1")), nextPage = 1)
-    val viewModel = AssetDetailViewModel(repository, "a1", { page("a3", "a1", "a0") }, shown)
+    val viewModel = viewModelOf("a1", { page("a3", "a1", "a0") }, shown)
 
     viewModel.onPageSettled(0).join()
 
@@ -255,7 +267,7 @@ class AssetDetailViewModelTest {
   fun `cached photos are followed by the live ones once the server answers`() = runBlocking {
     val results = ArrayDeque(listOf(page("a1", "a0").copy(fromCache = true), page("a3", "a1")))
     val shown = TimelineUiState.Loaded(listOf(asset("a1")), nextPage = 1)
-    val viewModel = AssetDetailViewModel(repository, "a1", { results.removeFirst() }, shown)
+    val viewModel = viewModelOf("a1", { results.removeFirst() }, shown)
 
     viewModel.onPageSettled(0).join()
     val cached = viewModel.awaitLoaded()
@@ -273,7 +285,7 @@ class AssetDetailViewModelTest {
   fun `older cached photos don't follow a photo that the cache lacks`() = runBlocking {
     val shown = TimelineUiState.Loaded(listOf(asset("a1")), nextPage = 1)
     val fetch: suspend (Int?) -> ImmichResult<TimelinePage> = { page("a0").copy(fromCache = true) }
-    val viewModel = AssetDetailViewModel(repository, "a1", fetch, shown)
+    val viewModel = viewModelOf("a1", fetch, shown)
 
     viewModel.onPageSettled(0).join()
 
@@ -286,7 +298,7 @@ class AssetDetailViewModelTest {
   @Test
   fun `a list opened from the cache asks the server for the rest`() = runBlocking {
     val shown = TimelineUiState.Loaded(listOf(asset("a1")), nextPage = null, isFromCache = true)
-    val viewModel = AssetDetailViewModel(repository, "a1", { page("a1", "a0") }, shown)
+    val viewModel = viewModelOf("a1", { page("a1", "a0") }, shown)
 
     viewModel.onPageSettled(0).join()
 
@@ -296,13 +308,12 @@ class AssetDetailViewModelTest {
   @Test
   fun `the viewer comes back to the photo it was left at, not to its place`() = runBlocking {
     val savedState = SavedStateHandle()
-    val before =
-      AssetDetailViewModel(repository, "a1", { page("a1", "a2") }, savedState = savedState)
+    val before = viewModelOf("a1", { page("a1", "a2") }, savedState = savedState)
     before.awaitLoaded()
     before.onPageSettled(1).join()
 
     val newerPhotoFirst = page("a3", "a1", "a2")
-    val after = AssetDetailViewModel(repository, "a1", { newerPhotoFirst }, savedState = savedState)
+    val after = viewModelOf("a1", { newerPhotoFirst }, savedState = savedState)
 
     assertEquals("a2", after.awaitLoaded().asset.id)
   }
@@ -311,10 +322,10 @@ class AssetDetailViewModelTest {
   fun `a photo opened again from the same list shows the favorite set before`() = runBlocking {
     val shown = TimelineUiState.Loaded(listOf(asset("a1")), nextPage = null)
     val noPages: suspend (Int?) -> ImmichResult<TimelinePage> = { error("fetched page $it") }
-    val first = AssetDetailViewModel(repository, "a1", noPages, shown)
+    val first = viewModelOf("a1", noPages, shown)
     first.toggleFavorite().join()
 
-    val second = AssetDetailViewModel(repository, "a1", noPages, shown)
+    val second = viewModelOf("a1", noPages, shown)
 
     assertTrue(second.awaitLoaded().asset.isFavorite)
   }
@@ -340,7 +351,7 @@ class AssetDetailViewModelTest {
     val favorites = listOf(asset("a1").copy(isFavorite = true), asset("a2"))
     val pages = mapOf(1 to page("a2", "a3"), 2 to page("a4"))
     val shown = TimelineUiState.Loaded(favorites, nextPage = 2)
-    val viewModel = AssetDetailViewModel(repository, "a1", { pages.getValue(it!!) }, shown)
+    val viewModel = viewModelOf("a1", { pages.getValue(it!!) }, shown)
 
     viewModel.toggleFavorite().join()
     viewModel.onPageSettled(1).join()
