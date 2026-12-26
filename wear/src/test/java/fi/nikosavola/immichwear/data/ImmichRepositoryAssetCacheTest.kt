@@ -2,9 +2,20 @@ package fi.nikosavola.immichwear.data
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import fi.nikosavola.immichwear.data.api.createImmichClients
+import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,6 +30,9 @@ import org.robolectric.RobolectricTestRunner
 
 private const val API_KEY = "test-api-key"
 private const val EMAIL = "user@example.com"
+
+// Long enough for a request to the local server.
+private const val FETCH_MS = 300L
 
 /**
  * [ImmichRepository]'s offline-cache behavior specifically - see [ImmichRepositoryTest] for
@@ -193,10 +207,95 @@ class ImmichRepositoryAssetCacheTest {
     assertEquals(ImmichResult.Failure(ImmichError.Http(404)), result)
   }
 
-  // No test covers a sign-out mid-fetch writing its response into the cache after clearCache().
-  // Forcing that interleaving between Robolectric's coroutine test dispatcher and MockWebServer's
-  // real request timing is not reliable. ImmichRepository.cacheGeneration guards against it by
-  // being captured before fetch() and re-checked before save(), see its kdoc.
+  @Test
+  fun `photos of the last account can't be saved while another one signs in`() = runBlocking {
+    server.dispatcher =
+      object : Dispatcher() {
+        override fun dispatch(request: RecordedRequest): MockResponse =
+          if (request.path == "/api/users/me") {
+            MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}""")
+          } else {
+            assetsPage("of-${request.getHeader("x-api-key")}")
+          }
+      }
+    val url = server.url("/").toString()
+    var fetchWhileClearing: Job? = null
+    val cacheWithAScreenOpen =
+      object : AssetCache by assetCache {
+        override suspend fun clear() {
+          assetCache.clear()
+          fetchWhileClearing = launch(Dispatchers.IO) { repository.timeline() }
+          delay(FETCH_MS)
+        }
+      }
+    val clients = createImmichClients(settingsStore.apiKeySupplier, settingsStore.serverUrlSupplier)
+    repository = ImmichRepository(clients.api, settingsStore, cacheWithAScreenOpen)
+    settingsStore.save(url, "old")
+
+    repository.connect(url, "new")
+    fetchWhileClearing?.join()
+
+    assertEquals(listOf("of-new"), assetCache.load("timeline")?.map { it.id })
+  }
+
+  @Test
+  fun `a screen that is open during the sign-in doesn't see the last account's photos`() =
+    runBlocking {
+      val slowToClear =
+        object : AssetCache by assetCache {
+          override suspend fun clear() {
+            delay(FETCH_MS)
+            assetCache.clear()
+          }
+        }
+      val clients =
+        createImmichClients(settingsStore.apiKeySupplier, settingsStore.serverUrlSupplier)
+      repository = ImmichRepository(clients.api, settingsStore, slowToClear)
+      val url = server.url("/").toString()
+      settingsStore.save(url, "old")
+      server.enqueue(
+        MockResponse()
+          .setBody(
+            """[{"data": {"year": 2020}, "assets": [{"id": "a1", "type": "IMAGE",""" +
+              """ "originalFileName": "a1.jpg", "localDateTime": "2020-01-01T00:00:00Z"}]}]"""
+          )
+      )
+      repository.memories()
+      assertTrue(repository.expectsMemories())
+      server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
+
+      // Home asks as soon as the settings change.
+      val expectsMemories = async {
+        settingsStore.settings.first { it.apiKey == "new" }
+        repository.expectsMemories()
+      }
+      repository.connect(url, "new")
+
+      assertFalse(expectsMemories.await())
+    }
+
+  @Test
+  fun `an answer from before the sign-out isn't saved after it`() = runBlocking {
+    connect()
+    val hold = CountDownLatch(1)
+    val arrived = CountDownLatch(1)
+    server.dispatcher =
+      object : Dispatcher() {
+        override fun dispatch(request: RecordedRequest): MockResponse {
+          arrived.countDown()
+          hold.await()
+          return assetsPage("a1")
+        }
+      }
+    val fetch = launch(Dispatchers.IO) { repository.timeline() }
+    withContext(Dispatchers.IO) { arrived.await() }
+
+    repository.signOut()
+    hold.countDown()
+    fetch.join()
+
+    assertNull(assetCache.load("timeline"))
+  }
 
   @Test
   fun `signOut clears the cache`() = runTest {
