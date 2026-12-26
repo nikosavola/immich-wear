@@ -115,7 +115,7 @@ class AssetDetailViewModel(
               detailed.id in toggledIds -> detailed.copy(isFavorite = item.isFavorite)
               else -> detailed
             }
-          }
+          },
       )
     }
   }
@@ -161,7 +161,7 @@ class AssetDetailViewModel(
   }
 
   private fun AssetDetailUiState.Loaded.withNextPage(
-    result: ImmichResult<TimelinePage>
+    result: ImmichResult<TimelinePage>,
   ): AssetDetailUiState.Loaded {
     val fetched = result as? ImmichResult.Success
     val isLive = fetched?.fromCache == false

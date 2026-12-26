@@ -28,7 +28,7 @@ class SettingsStoreTest {
   fun setUp() {
     dataStore =
       PreferenceDataStoreFactory.create(
-        produceFile = { tempFolder.newFile("settings.preferences_pb") }
+        produceFile = { tempFolder.newFile("settings.preferences_pb") },
       )
     store = SettingsStore(dataStore, FakeApiKeyCipher())
   }
@@ -105,7 +105,7 @@ class SettingsStoreTest {
     // reads `settings`, exactly as it would after a real process restart.
     val dataStore =
       PreferenceDataStoreFactory.create(
-        produceFile = { tempFolder.newFile("restart.preferences_pb") }
+        produceFile = { tempFolder.newFile("restart.preferences_pb") },
       )
     SettingsStore(dataStore, FakeApiKeyCipher()).apply {
       save("https://immich.example.com/", "saved-key")

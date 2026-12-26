@@ -37,7 +37,7 @@ class ImmichRepositoryTest {
     settingsStore =
       SettingsStore(
         PreferenceDataStoreFactory.create(
-          produceFile = { tempFolder.newFile("settings.preferences_pb") }
+          produceFile = { tempFolder.newFile("settings.preferences_pb") },
         ),
         FakeApiKeyCipher(),
       )
@@ -143,7 +143,7 @@ class ImmichRepositoryTest {
     server.enqueue(
       MockResponse()
         .setBody("""{"id": "u1", "email": "$EMAIL"}""")
-        .setBodyDelay(10, TimeUnit.SECONDS)
+        .setBodyDelay(10, TimeUnit.SECONDS),
     )
 
     val job = launch { repository.connect(server.url("/").toString(), API_KEY) }
@@ -188,8 +188,8 @@ class ImmichRepositoryTest {
       MockResponse()
         .setBody(
           """{"assets": {"items": [{"id": "a1", "type": "IMAGE", "originalFileName": "a1.jpg",""" +
-            """ "localDateTime": "2026-01-01T00:00:00Z"}], "nextPage": "2"}}"""
-        )
+            """ "localDateTime": "2026-01-01T00:00:00Z"}], "nextPage": "2"}}""",
+        ),
     )
 
     val result = repository.timeline()
@@ -207,7 +207,7 @@ class ImmichRepositoryTest {
     server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
     repository.connect(server.url("/").toString(), API_KEY)
     server.enqueue(
-      MockResponse().setBody("""{"assets": {"items": [], "nextPage": "not-a-number"}}""")
+      MockResponse().setBody("""{"assets": {"items": [], "nextPage": "not-a-number"}}"""),
     )
 
     val result = repository.timeline()
@@ -232,8 +232,8 @@ class ImmichRepositoryTest {
       MockResponse()
         .setBody(
           """{"id": "a1", "type": "IMAGE", "originalFileName": "a1.jpg", "isFavorite": false,""" +
-            """ "localDateTime": "2026-01-01T00:00:00Z"}"""
-        )
+            """ "localDateTime": "2026-01-01T00:00:00Z"}""",
+        ),
     )
 
     val result = repository.asset("a1")
@@ -273,7 +273,7 @@ class ImmichRepositoryTest {
     repository.connect(server.url("/").toString(), API_KEY)
     server.takeRequest()
     server.enqueue(
-      MockResponse().setBody("""[{"id": "al1", "albumName": "Vacation", "assetCount": 3}]""")
+      MockResponse().setBody("""[{"id": "al1", "albumName": "Vacation", "assetCount": 3}]"""),
     )
 
     val result = repository.albums()
@@ -355,8 +355,8 @@ class ImmichRepositoryTest {
       MockResponse()
         .setBody(
           """[{"data": {"year": 2019}, "assets": [{"id": "a1", "type": "IMAGE",""" +
-            """ "originalFileName": "a1.jpg", "localDateTime": "2019-01-01T00:00:00Z"}]}]"""
-        )
+            """ "originalFileName": "a1.jpg", "localDateTime": "2019-01-01T00:00:00Z"}]}]""",
+        ),
     )
 
     val result = repository.memories()

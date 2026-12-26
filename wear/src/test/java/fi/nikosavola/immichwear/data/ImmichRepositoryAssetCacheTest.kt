@@ -54,7 +54,7 @@ class ImmichRepositoryAssetCacheTest {
     settingsStore =
       SettingsStore(
         PreferenceDataStoreFactory.create(
-          produceFile = { tempFolder.newFile("settings.preferences_pb") }
+          produceFile = { tempFolder.newFile("settings.preferences_pb") },
         ),
         FakeApiKeyCipher(),
       )
@@ -257,8 +257,8 @@ class ImmichRepositoryAssetCacheTest {
         MockResponse()
           .setBody(
             """[{"data": {"year": 2020}, "assets": [{"id": "a1", "type": "IMAGE",""" +
-              """ "originalFileName": "a1.jpg", "localDateTime": "2020-01-01T00:00:00Z"}]}]"""
-          )
+              """ "originalFileName": "a1.jpg", "localDateTime": "2020-01-01T00:00:00Z"}]}]""",
+          ),
       )
       repository.memories()
       assertTrue(repository.expectsMemories())

@@ -53,7 +53,7 @@ class LoginViewModelTest {
         sendToWatch = { serverUrl, apiKey ->
           received = serverUrl to apiKey
           LoginOutcome.Success(stats = null)
-        }
+        },
       )
 
     viewModel.send("https://immich.example.com", "secret-key").join()

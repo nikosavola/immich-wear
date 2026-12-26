@@ -42,7 +42,7 @@ fun PhotoCard(
   val empty = ColorPainter(MaterialTheme.colorScheme.surfaceContainer)
   val scrim = remember {
     Brush.verticalGradient(
-      listOf(Color.Black.copy(SCRIM_TOP_ALPHA), Color.Black.copy(SCRIM_BOTTOM_ALPHA))
+      listOf(Color.Black.copy(SCRIM_TOP_ALPHA), Color.Black.copy(SCRIM_BOTTOM_ALPHA)),
     )
   }
   Card(

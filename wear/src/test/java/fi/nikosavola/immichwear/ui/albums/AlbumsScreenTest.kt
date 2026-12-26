@@ -52,7 +52,7 @@ class AlbumsScreenTest {
     settingsStore =
       SettingsStore(
         PreferenceDataStoreFactory.create(
-          produceFile = { tempFolder.newFile("settings.preferences_pb") }
+          produceFile = { tempFolder.newFile("settings.preferences_pb") },
         ),
         FakeApiKeyCipher(),
       )
@@ -94,7 +94,7 @@ class AlbumsScreenTest {
   @Test
   fun `tapping an album invokes onAlbumClick with its id`() {
     server.enqueue(
-      MockResponse().setBody("""[{"id": "al1", "albumName": "Vacation", "assetCount": 3}]""")
+      MockResponse().setBody("""[{"id": "al1", "albumName": "Vacation", "assetCount": 3}]"""),
     )
     val viewModel = AlbumsViewModel(repository)
     var clickedAlbumId by mutableStateOf<String?>(null)

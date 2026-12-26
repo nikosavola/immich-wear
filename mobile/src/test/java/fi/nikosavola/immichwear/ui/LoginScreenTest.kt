@@ -82,7 +82,7 @@ class LoginScreenTest {
       LoginViewModel(
         sendToWatch = { _, _ ->
           LoginOutcome.Success(LoginStats(total = 42, images = 40, videos = 2))
-        }
+        },
       )
     composeRule.setContent { LoginTheme { LoginScreen(viewModel = viewModel) } }
     typeServerUrlAndApiKey(SERVER_URL, API_KEY)

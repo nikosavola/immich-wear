@@ -113,7 +113,7 @@ internal fun Modifier.photoGestures(
 // Tracks a single gesture from first touch to all-fingers-up, to pick out a leftward-horizontal
 // drag once it clears a small deadzone. The details follow the finger from there on.
 private suspend fun AwaitPointerEventScope.trackPhotoGesture(
-  motion: PhotoMotion
+  motion: PhotoMotion,
 ): PhotoGestureMode {
   awaitFirstDown(requireUnconsumed = false)
   val widthPx = size.width.toFloat()

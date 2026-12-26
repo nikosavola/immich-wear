@@ -208,7 +208,7 @@ private fun ConnectResultContent(success: Boolean) {
     Text(
       text =
         stringResource(
-          if (success) R.string.settings_connect_success else R.string.settings_connect_failed
+          if (success) R.string.settings_connect_success else R.string.settings_connect_failed,
         ),
       style = MaterialTheme.typography.titleMedium,
       textAlign = TextAlign.Center,
@@ -245,7 +245,7 @@ private fun SignedOutContent(
             R.string.settings_companion_app_hint
           } else {
             R.string.settings_companion_app_required
-          }
+          },
         ),
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -94,7 +94,7 @@ class AssetDetailViewModelTest {
     val settingsStore =
       SettingsStore(
         PreferenceDataStoreFactory.create(
-          produceFile = { tempFolder.newFile("settings.preferences_pb") }
+          produceFile = { tempFolder.newFile("settings.preferences_pb") },
         ),
         FakeApiKeyCipher(),
       )
@@ -143,7 +143,7 @@ class AssetDetailViewModelTest {
   ) = AssetDetailViewModel(repository, openedId, fetch, shown, savedState).also { viewModels += it }
 
   private suspend fun AssetDetailViewModel.awaitLoaded(
-    predicate: (AssetDetailUiState.Loaded) -> Boolean = { true }
+    predicate: (AssetDetailUiState.Loaded) -> Boolean = { true },
   ): AssetDetailUiState.Loaded =
     withTimeout(TIMEOUT_MS) {
       uiState.first { it is AssetDetailUiState.Loaded && predicate(it) }

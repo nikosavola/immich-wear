@@ -66,7 +66,7 @@ class EndToEndFlowTest {
                 .setBody(
                   """{"assets": {"items": [{"id": "asset-1", "type": "IMAGE",""" +
                     """ "originalFileName": "asset-1.jpg", "isFavorite": false,""" +
-                    """ "localDateTime": "2026-01-01T00:00:00Z"}], "nextPage": null}}"""
+                    """ "localDateTime": "2026-01-01T00:00:00Z"}], "nextPage": null}}""",
                 )
             request.path?.startsWith("/api/memories") == true ->
               MockResponse().setBody("[]") // Home's memories fetch, none today
@@ -74,7 +74,7 @@ class EndToEndFlowTest {
               MockResponse()
                 .setBody(
                   """{"id": "asset-1", "type": "IMAGE", "originalFileName": "asset-1.jpg",""" +
-                    """ "isFavorite": false, "localDateTime": "2026-01-01T00:00:00Z"}"""
+                    """ "isFavorite": false, "localDateTime": "2026-01-01T00:00:00Z"}""",
                 )
             else -> MockResponse().setResponseCode(404)
           }

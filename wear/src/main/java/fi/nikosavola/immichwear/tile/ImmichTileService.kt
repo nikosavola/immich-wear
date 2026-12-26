@@ -73,7 +73,7 @@ class ImmichTileService : TileService() {
   private class PendingPhoto(val resourceId: String, val rgb565: ByteArray)
 
   override fun onTileRequest(
-    requestParams: RequestBuilders.TileRequest
+    requestParams: RequestBuilders.TileRequest,
   ): ListenableFuture<TileBuilders.Tile> {
     val future = CompletableListenableFuture<TileBuilders.Tile>()
     val appContainer = (applicationContext as ImmichApp).appContainer
@@ -104,7 +104,7 @@ class ImmichTileService : TileService() {
   }
 
   override fun onTileResourcesRequest(
-    requestParams: RequestBuilders.ResourcesRequest
+    requestParams: RequestBuilders.ResourcesRequest,
   ): ListenableFuture<ResourceBuilders.Resources> {
     val future = CompletableListenableFuture<ResourceBuilders.Resources>()
     val photo = pendingPhoto
@@ -145,9 +145,9 @@ class ImmichTileService : TileService() {
           .addTimelineEntry(
             TimelineBuilders.TimelineEntry.Builder()
               .setLayout(LayoutElementBuilders.Layout.Builder().setRoot(rootLayout).build())
-              .build()
+              .build(),
           )
-          .build()
+          .build(),
       )
       .build()
   }

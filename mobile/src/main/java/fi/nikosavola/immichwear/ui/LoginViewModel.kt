@@ -23,7 +23,7 @@ sealed interface LoginUiState {
  * AssetDetailViewModel taking a `fetchPage` lambda instead of an `ImmichRepository`.
  */
 class LoginViewModel(
-  private val sendToWatch: suspend (serverUrl: String, apiKey: String) -> LoginOutcome
+  private val sendToWatch: suspend (serverUrl: String, apiKey: String) -> LoginOutcome,
 ) : ViewModel() {
   private val mutableUiState = MutableStateFlow<LoginUiState>(LoginUiState.Idle)
   val uiState: StateFlow<LoginUiState> = mutableUiState.asStateFlow()

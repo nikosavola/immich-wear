@@ -58,7 +58,7 @@ class TimelineScreenTest {
     settingsStore =
       SettingsStore(
         PreferenceDataStoreFactory.create(
-          produceFile = { tempFolder.newFile("settings.preferences_pb") }
+          produceFile = { tempFolder.newFile("settings.preferences_pb") },
         ),
         FakeApiKeyCipher(),
       )
@@ -124,7 +124,7 @@ class TimelineScreenTest {
       composeRule
         .onAllNodesWithText(string(R.string.retry_button))
         .fetchSemanticsNodes()
-        .isNotEmpty()
+        .isNotEmpty(),
     )
   }
 
@@ -133,7 +133,7 @@ class TimelineScreenTest {
     connect()
     server.enqueue(
       MockResponse()
-        .setBody("""{"assets": {"items": [${assetJson("asset-1")}], "nextPage": null}}""")
+        .setBody("""{"assets": {"items": [${assetJson("asset-1")}], "nextPage": null}}"""),
     )
     val viewModel = PagedAssetsViewModel(repository::timeline)
     var clickedAssetId by mutableStateOf<String?>(null)
@@ -159,11 +159,11 @@ class TimelineScreenTest {
     connect()
     server.enqueue(
       MockResponse()
-        .setBody("""{"assets": {"items": [${assetJson("asset-1")}], "nextPage": "2"}}""")
+        .setBody("""{"assets": {"items": [${assetJson("asset-1")}], "nextPage": "2"}}"""),
     )
     server.enqueue(
       MockResponse()
-        .setBody("""{"assets": {"items": [${assetJson("asset-2")}], "nextPage": null}}""")
+        .setBody("""{"assets": {"items": [${assetJson("asset-2")}], "nextPage": null}}"""),
     )
     val viewModel = PagedAssetsViewModel(repository::timeline)
 
@@ -179,7 +179,7 @@ class TimelineScreenTest {
     connect()
     server.enqueue(
       MockResponse()
-        .setBody("""{"assets": {"items": [${assetJson("asset-1")}], "nextPage": "2"}}""")
+        .setBody("""{"assets": {"items": [${assetJson("asset-1")}], "nextPage": "2"}}"""),
     )
     server.enqueue(MockResponse().setResponseCode(503))
     val viewModel = PagedAssetsViewModel(repository::timeline)
@@ -193,7 +193,7 @@ class TimelineScreenTest {
 
     server.enqueue(
       MockResponse()
-        .setBody("""{"assets": {"items": [${assetJson("asset-2")}], "nextPage": null}}""")
+        .setBody("""{"assets": {"items": [${assetJson("asset-2")}], "nextPage": null}}"""),
     )
     composeRule.onNodeWithText(string(R.string.timeline_load_more_failed)).performClick()
 
@@ -217,7 +217,7 @@ class TimelineScreenTest {
       )
     server.enqueue(
       MockResponse()
-        .setBody("""{"assets": {"items": [${assetJson("asset-1")}], "nextPage": null}}""")
+        .setBody("""{"assets": {"items": [${assetJson("asset-1")}], "nextPage": null}}"""),
     )
     runBlocking { cachedRepository.timeline() } // populates the cache
     // A 500 (looksOffline treats 5xx like a transport failure - see ImmichRepository) rather than
@@ -238,8 +238,8 @@ class TimelineScreenTest {
       MockResponse()
         .setBody(
           """{"assets": {"items": [${assetJson("asset-1")}, ${assetJson("asset-2")}],""" +
-            """ "nextPage": null}}"""
-        )
+            """ "nextPage": null}}""",
+        ),
     )
     composeRule.onNodeWithText(string(R.string.asset_grid_offline_cached)).performClick()
 
@@ -249,7 +249,7 @@ class TimelineScreenTest {
       composeRule
         .onAllNodesWithText(string(R.string.asset_grid_offline_cached))
         .fetchSemanticsNodes()
-        .isEmpty()
+        .isEmpty(),
     )
   }
 }
