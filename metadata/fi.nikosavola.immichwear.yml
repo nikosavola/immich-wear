@@ -42,6 +42,9 @@ Builds:
     subdir: wear
     gradle:
       - fdroid
+    # F-Droid's build server has no Java 27. gradle.properties asks for that by default.
+    gradleprops:
+      - javaVersion=21
     # immich-api/build.gradle.kts declares a *publishing* repository (GitHub Packages, where that
     # module's jar is uploaded at release time). fdroidserver's scanner checks every maven repo URL
     # it finds in any *.gradle.kts against its own known-repos allowlist without distinguishing a

@@ -83,10 +83,10 @@ jobs:
             echo "::error::Missing release signing secret(s): ${missing[*]} - see docs/RELEASING.md" >&2
             exit 1
           fi
-      - name: Set up Java JDK 21
+      - name: Set up Java JDK 27
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          java-version: '21'
+          java-version: '27'
           distribution: 'temurin'
       # Same packages as ci.yml, deliberately not cached here: this job builds and publishes
       # signed artifacts from a tag push, and a shared Gradle cache keyed across refs is a real

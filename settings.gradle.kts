@@ -12,7 +12,8 @@ pluginManagement {
   }
 }
 
-// Auto-provisions the JDK 21 toolchain so the build does not depend on the machine's default JDK.
+// Auto-provisions the JDK of the toolchain so the build does not depend on the machine's default
+// JDK.
 plugins { id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0" }
 
 dependencyResolutionManagement {
