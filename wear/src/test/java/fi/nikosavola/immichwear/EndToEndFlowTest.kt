@@ -145,6 +145,6 @@ class EndToEndFlowTest {
 
     // Timeline -> AssetDetail.
     composeRule.onNodeWithContentDescription(nameOf("asset-1")).performClick()
-    waitForContentDescription(nameOf("asset-1"))
+    waitForContentDescription(string(R.string.photo_details))
   }
 }
