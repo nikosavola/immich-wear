@@ -66,6 +66,11 @@ subprojects {
   // .github/SECURITY.md for the ones this doesn't clear (ktlint stays on the 1.3.x logback branch).
   configure<org.jlleitschuh.gradle.ktlint.KtlintExtension> { version.set("1.8.0") }
 
+  // The default only names the exception, which hides what a screen sweep found from the CI log.
+  tasks.withType<Test>().configureEach {
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+  }
+
   // The plugin's own ktfmtCheck/ktfmtFormat discover sources through KGP's Kotlin source sets,
   // which AGP 9's built-in Kotlin never registers: they end up with no actions and pass without
   // reading a single .kt file. Drive ktfmt from an explicit source tree instead.
