@@ -62,6 +62,14 @@ class TileLayoutsTest {
   }
 
   @Test
+  fun `a long message wraps, as one line would cut it`() {
+    val box = messageLayout(context, "hello tile") as LayoutElementBuilders.Box
+
+    val text = box.contents.single() as LayoutElementBuilders.Text
+    assertEquals(MESSAGE_MAX_LINES, text.maxLines?.value)
+  }
+
+  @Test
   fun `photoLayout never carries a startDestination extra`() {
     val element = photoLayout(context, "photo:asset-1")
 

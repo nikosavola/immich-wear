@@ -13,6 +13,9 @@ import java.nio.ByteBuffer
 
 private const val OPEN_APP_CLICKABLE_ID = "open_immich"
 
+internal const val MESSAGE_MAX_LINES = 6
+private const val MESSAGE_SIDE_PADDING_DP = 24f
+
 fun inlineImage(rgb565: ByteArray, sizePx: Int): ResourceBuilders.ImageResource =
   ResourceBuilders.ImageResource.Builder()
     .setInlineResource(
@@ -66,9 +69,17 @@ fun messageLayout(
     .setModifiers(
       ModifiersBuilders.Modifiers.Builder()
         .setClickable(openAppClickable(context, startDestination))
+        .setPadding(
+          ModifiersBuilders.Padding.Builder()
+            .setStart(DimensionBuilders.dp(MESSAGE_SIDE_PADDING_DP))
+            .setEnd(DimensionBuilders.dp(MESSAGE_SIDE_PADDING_DP))
+            .build()
+        )
         .build()
     )
-    .addContent(LayoutElementBuilders.Text.Builder().setText(message).build())
+    .addContent(
+      LayoutElementBuilders.Text.Builder().setText(message).setMaxLines(MESSAGE_MAX_LINES).build()
+    )
     .build()
 
 private fun openAppClickable(
