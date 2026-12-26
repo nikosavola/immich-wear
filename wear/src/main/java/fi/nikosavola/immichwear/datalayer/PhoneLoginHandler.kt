@@ -12,7 +12,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 
-// The phone gives up after 30 seconds, and signing in has to fit in there too.
+// The phone gives up after 60 seconds, and signing in on a slow server takes up to 40 of them.
 private val STATS_TIMEOUT = 5.seconds
 
 /**
