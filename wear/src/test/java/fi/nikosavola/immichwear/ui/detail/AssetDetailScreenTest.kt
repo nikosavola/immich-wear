@@ -330,6 +330,7 @@ class AssetDetailScreenTest {
     composeRule.onRoot().performRotaryScrollInput { rotateToScrollVertically(height.toFloat()) }
 
     composeRule.waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) {
+      composeRule.waitForIdle()
       (viewModel.uiState.value as AssetDetailUiState.Loaded).asset.id == "a2"
     }
   }
@@ -398,7 +399,10 @@ class AssetDetailScreenTest {
   private fun previewUrl(id: String) = thumbnailUrl(id, AssetThumbnailSize.PREVIEW)
 
   private fun waitForFetch(url: String) {
-    composeRule.waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { url in imageFetcher.urls }
+    composeRule.waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) {
+      composeRule.waitForIdle()
+      url in imageFetcher.urls
+    }
   }
 
   private fun viewModelFor(vararg siblings: AssetDto): AssetDetailViewModel {

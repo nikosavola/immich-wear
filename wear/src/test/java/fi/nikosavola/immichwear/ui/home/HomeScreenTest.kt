@@ -204,7 +204,11 @@ class HomeScreenTest {
 
   // The latest photo and the memories are a request each.
   private fun waitForRequests(count: Int) {
-    composeRule.waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { server.requestCount >= count }
+    composeRule.waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) {
+      // Answers resume on the main looper, which waitUntil alone doesn't run.
+      composeRule.waitForIdle()
+      server.requestCount >= count
+    }
     assertEquals(count, server.requestCount)
   }
 
