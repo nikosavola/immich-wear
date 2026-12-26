@@ -152,6 +152,37 @@ class SettingsScreenTest {
   }
 
   @Test
+  fun `a server that doesn't answer is reported and its address stays`() {
+    val serverUrl = server.url("/").toString()
+    server.shutdown()
+    val viewModel = SettingsViewModel(repository, settingsStore)
+    composeRule.setContent { SettingsScreen(viewModel = viewModel, supportsDirectLogin = true) }
+    waitForText(string(R.string.settings_server_url_label))
+
+    typeServerUrlAndApiKey(serverUrl, API_KEY)
+    composeRule.onNodeWithText(string(R.string.settings_connect_button)).performClick()
+
+    waitForText(string(R.string.error_offline))
+    composeRule.onAllNodes(hasSetTextAction())[0].assertTextContains(serverUrl)
+  }
+
+  @Test
+  fun `the key is not left in the form after signing out`() {
+    server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
+    val viewModel = SettingsViewModel(repository, settingsStore)
+    composeRule.setContent { SettingsScreen(viewModel = viewModel, supportsDirectLogin = true) }
+    waitForText(string(R.string.settings_server_url_label))
+    typeServerUrlAndApiKey(server.url("/").toString(), API_KEY)
+    composeRule.onNodeWithText(string(R.string.settings_connect_button)).performClick()
+    waitForText(string(R.string.settings_signed_in))
+
+    viewModel.signOut()
+
+    waitForText(string(R.string.settings_server_url_label))
+    composeRule.onNodeWithText(string(R.string.settings_connect_button)).assertIsNotEnabled()
+  }
+
+  @Test
   fun `signing out requires a confirmation before it takes effect`() {
     runBlocking { settingsStore.save(server.url("/").toString(), API_KEY, EMAIL) }
     val viewModel = SettingsViewModel(repository, settingsStore)
