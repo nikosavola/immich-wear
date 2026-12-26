@@ -11,12 +11,16 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -25,14 +29,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fi.nikosavola.immichwear.R
@@ -42,15 +42,16 @@ import kotlinx.coroutines.flow.drop
 @Composable
 fun LoginScreen(viewModel: LoginViewModel) {
   val uiState by viewModel.uiState.collectAsState()
-  var serverUrl by rememberSaveable { mutableStateOf("") }
-  var apiKey by rememberSaveable { mutableStateOf("") }
+  val serverUrl = rememberTextFieldState()
+  val apiKey = rememberTextFieldState()
 
   // The first state is dropped, because after a rotation it is the result of an earlier send.
   LaunchedEffect(viewModel) {
     viewModel.uiState.drop(1).collect { state ->
       if (state is LoginUiState.Result && state.outcome is LoginOutcome.Success) {
-        serverUrl = ""
-        apiKey = ""
+        serverUrl.clearText()
+        apiKey.clearText()
+        apiKey.undoState.clearHistory()
       }
     }
   }
@@ -72,28 +73,26 @@ fun LoginScreen(viewModel: LoginViewModel) {
       Spacer(modifier = Modifier.height(8.dp))
 
       OutlinedTextField(
-        value = serverUrl,
-        onValueChange = { serverUrl = it },
+        state = serverUrl,
         label = { Text(text = stringResource(R.string.login_server_url_label)) },
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
         shape = TextFieldDefaults.shape,
         modifier = Modifier.fillMaxWidth(),
       )
-      OutlinedTextField(
-        value = apiKey,
-        onValueChange = { apiKey = it },
+      OutlinedSecureTextField(
+        state = apiKey,
         label = { Text(text = stringResource(R.string.login_api_key_label)) },
-        singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         shape = TextFieldDefaults.shape,
         modifier = Modifier.fillMaxWidth(),
       )
 
       Button(
-        onClick = { viewModel.send(serverUrl, apiKey) },
-        enabled = serverUrl.isNotBlank() && apiKey.isNotBlank() && uiState != LoginUiState.Sending,
+        onClick = { viewModel.send(serverUrl.text.toString(), apiKey.text.toString()) },
+        enabled =
+          serverUrl.text.isNotBlank() &&
+            apiKey.text.isNotBlank() &&
+            uiState != LoginUiState.Sending,
         shape = MaterialTheme.shapes.extraLarge,
         modifier = Modifier.fillMaxWidth().height(56.dp),
       ) {

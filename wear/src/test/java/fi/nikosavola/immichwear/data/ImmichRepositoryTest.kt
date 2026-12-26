@@ -81,7 +81,7 @@ class ImmichRepositoryTest {
     val url = server.url("/").toString()
 
     repository.connect(url, API_KEY)
-    settingsStore.settings.first { it.serverUrl == url }
+    val _ = settingsStore.settings.first { it.serverUrl == url }
     repository.signOut()
     collecting.cancel()
 

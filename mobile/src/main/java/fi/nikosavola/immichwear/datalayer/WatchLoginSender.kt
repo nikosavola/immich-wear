@@ -86,7 +86,7 @@ private suspend fun awaitResultAfterSending(
   }
   try {
     messageClient.addListener(listener).await()
-    messageClient.sendMessage(nodeId, LOGIN_REQUEST_PATH, payload).await()
+    val _ = messageClient.sendMessage(nodeId, LOGIN_REQUEST_PATH, payload).await()
     return reply.await()
   } finally {
     messageClient.removeListener(listener)

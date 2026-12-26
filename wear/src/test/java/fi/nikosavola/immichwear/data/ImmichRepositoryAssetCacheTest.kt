@@ -266,7 +266,7 @@ class ImmichRepositoryAssetCacheTest {
 
       // Home asks as soon as the settings change.
       val expectsMemories = async {
-        settingsStore.settings.first { it.apiKey == "new" }
+        val _ = settingsStore.settings.first { it.apiKey == "new" }
         repository.expectsMemories()
       }
       repository.connect(url, "new")

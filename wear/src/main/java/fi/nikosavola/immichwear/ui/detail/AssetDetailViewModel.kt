@@ -9,7 +9,6 @@ import fi.nikosavola.immichwear.data.TimelinePage
 import fi.nikosavola.immichwear.data.api.dto.AssetDto
 import fi.nikosavola.immichwear.ui.timeline.TimelineUiState
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,7 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.nonCancellable
 
 // How many photos before the last loaded one the next page is requested.
 private const val LOAD_MORE_DISTANCE = 6
@@ -209,7 +208,7 @@ class AssetDetailViewModel(
       val newValue = !asset.isFavorite
       updateLoaded { it.copy(isTogglingFavorite = true) }
       // Swiping back right after the tap must not take it back.
-      val result = withContext(NonCancellable) { repository.setFavorite(asset.id, newValue) }
+      val result = nonCancellable { repository.setFavorite(asset.id, newValue) }
       val succeeded = result is ImmichResult.Success
       if (succeeded) {
         toggledIds.add(asset.id)

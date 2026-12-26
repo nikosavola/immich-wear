@@ -10,7 +10,7 @@ import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -138,11 +138,10 @@ class LoginScreenTest {
     waitForText(string(R.string.login_send_failed))
   }
 
-  private fun assertFieldsHold(serverUrl: String, apiKeyDots: Int) {
+  private fun assertFieldsHold(serverUrl: String, apiKey: String) {
     val fields = composeRule.onAllNodes(hasSetTextAction())
     fields[0].assert(hasText(serverUrl))
-    // The key is masked.
-    fields[1].assert(hasText("\u2022".repeat(apiKeyDots)))
+    fields[1].assert(hasText(apiKey))
   }
 
   @Test
@@ -155,12 +154,12 @@ class LoginScreenTest {
     composeRule.onNodeWithText(string(R.string.login_send_button)).performClick()
     waitForText(string(R.string.login_success))
 
-    assertFieldsHold("", apiKeyDots = 0)
+    assertFieldsHold("", "")
 
     // Rotating the phone must not clear what is typed for another watch.
     typeServerUrlAndApiKey(SERVER_URL, API_KEY)
     restorationTester.emulateSavedInstanceStateRestore()
-    assertFieldsHold(SERVER_URL, apiKeyDots = API_KEY.length)
+    assertFieldsHold(SERVER_URL, API_KEY)
   }
 
   @Test
@@ -172,7 +171,7 @@ class LoginScreenTest {
     composeRule.onNodeWithText(string(R.string.login_send_button)).performClick()
     waitForText(string(R.string.login_send_failed))
 
-    assertFieldsHold(SERVER_URL, apiKeyDots = API_KEY.length)
+    assertFieldsHold(SERVER_URL, API_KEY)
   }
 
   @Test

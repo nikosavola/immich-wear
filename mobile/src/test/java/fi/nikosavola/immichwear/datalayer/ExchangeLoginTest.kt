@@ -11,7 +11,6 @@ import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.MessageEvent
-import com.google.android.gms.wearable.MessageOptions
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -121,13 +120,6 @@ private class FakeMessageClient(private val onSend: FakeMessageClient.() -> Task
     uri: Uri,
     filterType: Int,
   ): Task<Void> = error("not used")
-
-  override fun sendMessage(
-    nodeId: String,
-    path: String,
-    data: ByteArray?,
-    options: MessageOptions,
-  ): Task<Int> = error("not used")
 
   override fun sendRequest(nodeId: String, path: String, data: ByteArray?): Task<ByteArray> =
     error("not used")

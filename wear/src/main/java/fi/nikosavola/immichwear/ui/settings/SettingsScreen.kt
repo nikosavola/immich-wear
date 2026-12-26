@@ -11,15 +11,19 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,11 +31,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.password
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -81,12 +82,15 @@ fun SettingsScreen(
   // Hoisted above the `when` below, not remembered inside SignedOutContent: that composable is
   // torn down and rebuilt every time uiState cycles through Connecting, which would otherwise
   // wipe both fields - forcing a full retype - on every rejected connect attempt.
-  var serverUrlInput by rememberSaveable { mutableStateOf("") }
-  var apiKeyInput by rememberSaveable { mutableStateOf("") }
+  val serverUrlInput = rememberTextFieldState()
+  val apiKeyInput = rememberTextFieldState()
 
   // Otherwise a sign-out would leave the key in the field, one tap from signing back in.
   LaunchedEffect(uiState is SettingsUiState.SignedIn) {
-    if (uiState is SettingsUiState.SignedIn) apiKeyInput = ""
+    if (uiState is SettingsUiState.SignedIn) {
+      apiKeyInput.clearText()
+      apiKeyInput.undoState.clearHistory()
+    }
   }
 
   // Signing in or out swaps the whole content, which starts at its top.
@@ -120,9 +124,7 @@ fun SettingsScreen(
           SignedOutContent(
             state = state,
             serverUrlInput = serverUrlInput,
-            onServerUrlInputChange = { serverUrlInput = it },
             apiKeyInput = apiKeyInput,
-            onApiKeyInputChange = { apiKeyInput = it },
             onConnect = viewModel::connect,
             supportsDirectLogin = supportsDirectLogin,
             supportsPhoneLogin = supportsPhoneLogin,
@@ -219,10 +221,8 @@ private fun ConnectResultContent(success: Boolean) {
 @Composable
 private fun SignedOutContent(
   state: SettingsUiState.SignedOut,
-  serverUrlInput: String,
-  onServerUrlInputChange: (String) -> Unit,
-  apiKeyInput: String,
-  onApiKeyInputChange: (String) -> Unit,
+  serverUrlInput: TextFieldState,
+  apiKeyInput: TextFieldState,
   onConnect: (serverUrl: String, apiKey: String) -> Unit,
   supportsDirectLogin: Boolean,
   supportsPhoneLogin: Boolean,
@@ -258,23 +258,19 @@ private fun SignedOutContent(
   if (supportsDirectLogin) {
     LabeledSettingsField(
       label = stringResource(R.string.settings_server_url_label),
-      value = serverUrlInput,
-      onValueChange = onServerUrlInputChange,
-      keyboardType = KeyboardType.Uri,
+      state = serverUrlInput,
     )
 
     LabeledSettingsField(
       label = stringResource(R.string.settings_api_key_label),
-      value = apiKeyInput,
-      onValueChange = onApiKeyInputChange,
-      keyboardType = KeyboardType.Password,
+      state = apiKeyInput,
       isPassword = true,
     )
 
     Button(
-      onClick = { onConnect(serverUrlInput, apiKeyInput) },
+      onClick = { onConnect(serverUrlInput.text.toString(), apiKeyInput.text.toString()) },
       modifier = Modifier.fillMaxWidth(),
-      enabled = serverUrlInput.isNotBlank() && apiKeyInput.isNotBlank(),
+      enabled = serverUrlInput.text.isNotBlank() && apiKeyInput.text.isNotBlank(),
     ) {
       Text(text = stringResource(R.string.settings_connect_button))
     }
@@ -289,9 +285,7 @@ private fun SignedOutContent(
 @Composable
 private fun LabeledSettingsField(
   label: String,
-  value: String,
-  onValueChange: (String) -> Unit,
-  keyboardType: KeyboardType,
+  state: TextFieldState,
   isPassword: Boolean = false,
 ) {
   Column(
@@ -317,22 +311,22 @@ private fun LabeledSettingsField(
       val fieldModifier =
         Modifier.fillMaxWidth()
           .padding(horizontal = FIELD_TEXT_PADDING, vertical = 10.dp)
-          .semantics {
-            contentDescription = label
-            if (isPassword) password()
-          }
-      BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = fieldModifier,
-        singleLine = true,
-        textStyle =
-          MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-        visualTransformation =
-          if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-      )
+          .semantics { contentDescription = label }
+      val textStyle =
+        MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface)
+      val cursorBrush = SolidColor(MaterialTheme.colorScheme.primary)
+      if (isPassword) {
+        BasicSecureTextField(state, fieldModifier, textStyle = textStyle, cursorBrush = cursorBrush)
+      } else {
+        BasicTextField(
+          state = state,
+          modifier = fieldModifier,
+          textStyle = textStyle,
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+          lineLimits = TextFieldLineLimits.SingleLine,
+          cursorBrush = cursorBrush,
+        )
+      }
     }
   }
 }

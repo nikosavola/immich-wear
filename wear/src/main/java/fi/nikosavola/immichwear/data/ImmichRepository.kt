@@ -16,10 +16,9 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.nonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import retrofit2.HttpException
 
@@ -97,16 +96,15 @@ class ImmichRepository(
   suspend fun signOut() = changeAccount { settingsStore.clear() }
 
   // Not cancellable: leaving the screen halfway would keep the photos of the last account.
-  private suspend fun changeAccount(change: suspend () -> Unit) =
-    withContext(NonCancellable) {
-      cacheLock.withLock {
-        change()
-        cacheGeneration++
-        assetCache.clear()
-        favoriteChanges.clear()
-      }
-      onAccountGone()
+  private suspend fun changeAccount(change: suspend () -> Unit) = nonCancellable {
+    cacheLock.withLock {
+      change()
+      cacheGeneration++
+      assetCache.clear()
+      favoriteChanges.clear()
     }
+    onAccountGone()
+  }
 
   private suspend fun currentGeneration(): Int = cacheLock.withLock { cacheGeneration }
 
@@ -224,7 +222,7 @@ class ImmichRepository(
     favoriteChanges[asset.id]?.let { asset.copy(isFavorite = it) } ?: asset
 
   private suspend fun <T> configured(block: suspend () -> T): ImmichResult<T> {
-    settingsPrimed.await()
+    val _ = settingsPrimed.await()
     val settings = settingsStore.currentSettings()
     if (settings.serverUrl == null || settings.apiKey == null) {
       return ImmichResult.Failure(ImmichError.NotConfigured)

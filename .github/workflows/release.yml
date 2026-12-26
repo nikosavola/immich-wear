@@ -95,7 +95,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
-          packages: 'platforms;android-36 build-tools;36.0.0'
+          packages: 'platforms;android-37.2 build-tools;37.0.0'
       - name: Decode release keystore
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
@@ -121,7 +121,7 @@ jobs:
       # actual invariant the Wear OS Data Layer routing depends on.
       - name: Verify wear and mobile share the same signing certificate
         run: |
-          apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          apksigner="$ANDROID_HOME/build-tools/37.0.0/apksigner"
           wear_apk=$(find wear/build/outputs/apk/direct/release -name '*.apk')
           mobile_apk=$(find mobile/build/outputs/apk/release -name '*.apk')
           wear_aab=$(find wear/build/outputs/bundle/playstoreRelease -name '*.aab')
