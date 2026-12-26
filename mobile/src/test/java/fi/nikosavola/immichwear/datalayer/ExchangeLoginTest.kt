@@ -12,7 +12,10 @@ import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.MessageOptions
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -52,6 +55,19 @@ class ExchangeLoginTest {
     assertEquals(LoginOutcome.SendFailed, outcome)
     assertEquals(0L, currentTime)
     assertTrue(client.listeners.isEmpty())
+  }
+
+  @Test
+  fun `the reply of a watch on a slow server still counts`() = runTest {
+    val client = FakeMessageClient {
+      backgroundScope.launch {
+        delay(45.seconds)
+        receive(LOGIN_RESULT_PATH, """{"success":true}""")
+      }
+      Tasks.forResult(1)
+    }
+
+    assertEquals(LoginOutcome.Success(stats = null), exchangeLogin(client, WATCH, byteArrayOf(1)))
   }
 
   @Test
