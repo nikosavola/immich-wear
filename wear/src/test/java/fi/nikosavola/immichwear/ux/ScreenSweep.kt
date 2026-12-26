@@ -83,7 +83,7 @@ internal class ScreenSweep(
   private fun check(screen: String, atTop: Boolean, atEnd: Boolean) {
     for (node in textNodes()) {
       val layouts = mutableListOf<TextLayoutResult>()
-      node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+      val _ = node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
       val layout = layouts.singleOrNull()
       if (layout != null && mayMove?.containsMatchIn(layout.layoutInput.text.text) != true) {
         checkMargins(screen, node, layout, atTop, atEnd)

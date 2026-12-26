@@ -26,12 +26,17 @@ naming:
     active: false
 style:
   active: true
-  # ktfmt is the sole formatting authority, including multiline raw-string indentation.
-  MultilineRawStringIndentation:
-    active: false
   # :immich-api compiles in explicit API mode, which requires `public` on every exported
   # declaration, so this rule would contradict the compiler there.
   RedundantVisibilityModifier:
+    active: false
+  # Small related types share a file, such as a sealed result and the class that returns it.
+  OneTopLevelClassOrObjectPerFile:
+    active: false
+standard-library:
+  active: true
+  # ktfmt is the sole formatting authority, including multiline raw-string indentation.
+  MultilineRawStringIndentation:
     active: false
 complexity:
   active: true
