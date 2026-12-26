@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
 import fi.nikosavola.immichwear.R
+import fi.nikosavola.immichwear.assumeFormOnWatch
 import fi.nikosavola.immichwear.data.FakeApiKeyCipher
 import fi.nikosavola.immichwear.data.ImmichRepository
 import fi.nikosavola.immichwear.data.SettingsStore
@@ -89,6 +90,7 @@ class SettingsScreenTest {
 
   @Test
   fun `signed-out screen shows both fields and a disabled connect button`() {
+    assumeFormOnWatch()
     val viewModel = SettingsViewModel(repository, settingsStore)
 
     composeRule.setContent { SettingsScreen(viewModel = viewModel) }
@@ -99,6 +101,7 @@ class SettingsScreenTest {
 
   @Test
   fun `connect button stays disabled until both fields are filled`() {
+    assumeFormOnWatch()
     val viewModel = SettingsViewModel(repository, settingsStore)
     composeRule.setContent { SettingsScreen(viewModel = viewModel) }
     waitForText(string(R.string.settings_server_url_label))
@@ -110,6 +113,7 @@ class SettingsScreenTest {
 
   @Test
   fun `entering a server url and api key enables the connect button`() {
+    assumeFormOnWatch()
     val viewModel = SettingsViewModel(repository, settingsStore)
     composeRule.setContent { SettingsScreen(viewModel = viewModel) }
     waitForText(string(R.string.settings_server_url_label))
@@ -121,6 +125,7 @@ class SettingsScreenTest {
 
   @Test
   fun `connecting successfully briefly shows a success confirmation, then the signed-in screen`() {
+    assumeFormOnWatch()
     server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
     val viewModel = SettingsViewModel(repository, settingsStore)
     composeRule.setContent { SettingsScreen(viewModel = viewModel) }
@@ -135,6 +140,7 @@ class SettingsScreenTest {
 
   @Test
   fun `a rejected connect attempt briefly shows a failure confirmation, then the error`() {
+    assumeFormOnWatch()
     server.enqueue(MockResponse().setResponseCode(401))
     val viewModel = SettingsViewModel(repository, settingsStore)
     composeRule.setContent { SettingsScreen(viewModel = viewModel) }
@@ -184,6 +190,7 @@ class SettingsScreenTest {
 
   @Test
   fun `signing out requires a confirmation before it takes effect`() {
+    assumeFormOnWatch()
     runBlocking { settingsStore.save(server.url("/").toString(), API_KEY, EMAIL) }
     val viewModel = SettingsViewModel(repository, settingsStore)
     composeRule.setContent { SettingsScreen(viewModel = viewModel) }
@@ -201,6 +208,7 @@ class SettingsScreenTest {
 
   @Test
   fun `flips to signed in when the companion app writes settings independently`() {
+    assumeFormOnWatch()
     val viewModel = SettingsViewModel(repository, settingsStore)
     composeRule.setContent { SettingsScreen(viewModel = viewModel) }
     waitForText(string(R.string.settings_server_url_label))
