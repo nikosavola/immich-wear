@@ -2,24 +2,32 @@ package fi.nikosavola.immichwear.ui.timeline
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fi.nikosavola.immichwear.R
+import fi.nikosavola.immichwear.ui.detail.formatDay
+import java.time.LocalDate
 
+/** All photos, or with [until] those taken on that day or before it. */
 @Composable
 fun TimelineScreen(
   viewModel: PagedAssetsViewModel,
+  until: LocalDate?,
+  onPickDay: () -> Unit,
   onAssetClick: (assetId: String) -> Unit,
   onNavigateToSettings: () -> Unit,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   AssetGridScreen(
-    title = stringResource(R.string.timeline_title),
+    title =
+      until?.let { formatDay(LocalContext.current, it) } ?: stringResource(R.string.timeline_title),
     uiState = uiState,
-    emptyMessageRes = R.string.timeline_empty,
+    emptyMessageRes = if (until == null) R.string.timeline_empty else R.string.timeline_empty_until,
     onAssetClick = onAssetClick,
     onLoadMore = viewModel::loadMore,
     onRetry = viewModel::load,
     onGoToSettings = onNavigateToSettings,
+    onPickDay = onPickDay,
   )
 }

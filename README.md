@@ -76,6 +76,7 @@ Either way, sign-in happens exactly once - after that, the watch app works entir
 ## Features
 
 - Recent photos, albums, favorites, and today's memories, in a grid built for a round display
+- A jump to the photos of any day, for the years that are too far to scroll to
 - Full-screen photo viewer with pinch/double-tap zoom and pan
 - Swipe to reveal EXIF details and toggle favorite
 - A tile showing a random favorite, or a random recent photo if you have no favorites, that opens

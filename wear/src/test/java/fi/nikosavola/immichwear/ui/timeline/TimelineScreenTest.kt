@@ -1,5 +1,6 @@
 package fi.nikosavola.immichwear.ui.timeline
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -41,6 +42,10 @@ class TimelineScreenTest {
 
   @get:Rule internal val immich = FakeImmich()
 
+  @Composable
+  private fun AllPhotos(viewModel: PagedAssetsViewModel, onAssetClick: (String) -> Unit = {}) =
+    TimelineScreen(viewModel, until = null, onPickDay = {}, onAssetClick, onNavigateToSettings = {})
+
   private fun assetJson(id: String, type: String = "IMAGE") =
     """{"id": "$id", "type": "$type", "originalFileName": "$id.jpg",""" +
       """ "localDateTime": "${dateOf(id)}"}"""
@@ -52,7 +57,7 @@ class TimelineScreenTest {
     val viewModel = PagedAssetsViewModel(immich.repository::timeline)
 
     composeRule.setContent {
-      TimelineScreen(viewModel = viewModel, onAssetClick = {}, onNavigateToSettings = {})
+      AllPhotos(viewModel)
     }
 
     composeRule.waitForText(string(R.string.timeline_empty))
@@ -65,7 +70,7 @@ class TimelineScreenTest {
     val viewModel = PagedAssetsViewModel(immich.repository::timeline)
 
     composeRule.setContent {
-      TimelineScreen(viewModel = viewModel, onAssetClick = {}, onNavigateToSettings = {})
+      AllPhotos(viewModel)
     }
 
     composeRule.waitForText(string(R.string.error_http, 500))
@@ -88,11 +93,7 @@ class TimelineScreenTest {
     var clickedAssetId by mutableStateOf<String?>(null)
 
     composeRule.setContent {
-      TimelineScreen(
-        viewModel = viewModel,
-        onAssetClick = { clickedAssetId = it },
-        onNavigateToSettings = {},
-      )
+      AllPhotos(viewModel, onAssetClick = { clickedAssetId = it })
       if (clickedAssetId != null) Text(text = CLICKED_MARKER)
     }
     composeRule.waitForContentDescription(nameOf("asset-1"))
@@ -117,7 +118,7 @@ class TimelineScreenTest {
     val viewModel = PagedAssetsViewModel(immich.repository::timeline)
 
     composeRule.setContent {
-      TimelineScreen(viewModel = viewModel, onAssetClick = {}, onNavigateToSettings = {})
+      AllPhotos(viewModel)
     }
 
     composeRule.waitForContentDescription(nameOf("asset-2"))
@@ -141,7 +142,7 @@ class TimelineScreenTest {
       }
     val viewModel = PagedAssetsViewModel(immich.repository::timeline)
     composeRule.setContent {
-      TimelineScreen(viewModel = viewModel, onAssetClick = {}, onNavigateToSettings = {})
+      AllPhotos(viewModel)
     }
 
     fun waitForPhotos(count: Int) =
@@ -180,7 +181,7 @@ class TimelineScreenTest {
     val viewModel = PagedAssetsViewModel(immich.repository::timeline)
 
     composeRule.setContent {
-      TimelineScreen(viewModel = viewModel, onAssetClick = {}, onNavigateToSettings = {})
+      AllPhotos(viewModel)
     }
     composeRule.waitForText(string(R.string.timeline_load_more_failed))
     composeRule.waitForContentDescription(nameOf("asset-1"))
@@ -211,7 +212,7 @@ class TimelineScreenTest {
     val viewModel = PagedAssetsViewModel(immich.repository::timeline)
 
     composeRule.setContent {
-      TimelineScreen(viewModel = viewModel, onAssetClick = {}, onNavigateToSettings = {})
+      AllPhotos(viewModel)
     }
     composeRule.waitForText(string(R.string.asset_grid_offline_cached))
     // The cached photo itself is still shown alongside the banner, not replaced by an error state.

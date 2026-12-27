@@ -14,6 +14,8 @@ public data class MetadataSearchRequest(
   val page: Int? = null,
   // Null (no filter) for the timeline and album grids; true to scope to the favorites view.
   val isFavorite: Boolean? = null,
+  // An ISO 8601 date and time with its offset or Z. Null (no filter) starts at the newest photo.
+  val takenBefore: String? = null,
 )
 
 @Serializable public data class SearchMetadataResponse(val assets: SearchAssetResponse)
