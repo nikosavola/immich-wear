@@ -24,6 +24,7 @@ import androidx.wear.compose.material3.lazy.transformedHeight
 import fi.nikosavola.immichwear.R
 import fi.nikosavola.immichwear.data.api.dto.AlbumDto
 import fi.nikosavola.immichwear.ui.ErrorContent
+import fi.nikosavola.immichwear.ui.LoadingRow
 import fi.nikosavola.immichwear.ui.PhotoCard
 
 private val ALBUM_PICTURE_HEIGHT = 16.dp
@@ -43,7 +44,7 @@ fun AlbumsScreen(
       item { ListHeader { Text(text = stringResource(R.string.albums_title)) } }
       when (val state = uiState) {
         is AlbumsUiState.Loading -> {
-          item { AlbumsMessage(text = stringResource(R.string.loading)) }
+          item { LoadingRow() }
         }
         is AlbumsUiState.Error -> {
           item {

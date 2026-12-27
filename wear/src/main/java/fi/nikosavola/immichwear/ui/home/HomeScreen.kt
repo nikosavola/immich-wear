@@ -31,6 +31,7 @@ import androidx.wear.compose.material3.lazy.TransformationSpec
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import fi.nikosavola.immichwear.R
+import fi.nikosavola.immichwear.ui.LoadingRow
 import fi.nikosavola.immichwear.ui.PhotoCard
 import fi.nikosavola.immichwear.ui.detail.formatTakenAt
 
@@ -69,7 +70,7 @@ private fun HomeList(uiState: HomeUiState, actions: HomeActions) {
     TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
       when (uiState) {
         is HomeUiState.Loading -> {
-          item { HomeMessage(text = stringResource(R.string.loading)) }
+          item { LoadingRow() }
         }
         is HomeUiState.NotConnected -> {
           item { ListHeader { Text(text = stringResource(R.string.app_name)) } }

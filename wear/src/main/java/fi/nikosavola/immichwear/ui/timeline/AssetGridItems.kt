@@ -19,6 +19,7 @@ import androidx.wear.compose.material3.Text
 import fi.nikosavola.immichwear.R
 import fi.nikosavola.immichwear.data.api.dto.AssetDto
 import fi.nikosavola.immichwear.ui.ErrorContent
+import fi.nikosavola.immichwear.ui.LoadingRow
 
 internal const val GRID_COLUMNS = 3
 
@@ -40,7 +41,7 @@ fun TransformingLazyColumnScope.assetGridItems(
 ) {
   when (uiState) {
     is TimelineUiState.Loading -> {
-      item { GridMessage(text = stringResource(R.string.loading)) }
+      item { LoadingRow() }
     }
     is TimelineUiState.Error -> {
       item {
@@ -86,7 +87,7 @@ private fun TransformingLazyColumnScope.loadedItems(
         RetryRow(text = stringResource(R.string.timeline_load_more_failed), onClick = onLoadMore)
       } else {
         // Shown only when scrolling caught up with the loading, see AssetGridScreen.
-        GridMessage(text = stringResource(R.string.loading))
+        LoadingRow()
       }
     }
   }
