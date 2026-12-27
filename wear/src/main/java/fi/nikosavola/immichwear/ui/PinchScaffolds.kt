@@ -82,6 +82,7 @@ fun ListScaffold(
   }
   ScreenScaffold(
     scrollState = listState,
+    timeText = { ClockAtTop(listState) },
     scrollIndicator = {
       OneHandedGestureScrollIndicator(
         gestureConfiguration = gesture,
