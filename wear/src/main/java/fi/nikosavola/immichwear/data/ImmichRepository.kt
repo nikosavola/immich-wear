@@ -90,7 +90,7 @@ class ImmichRepository(
       normalizedUrl == null -> ImmichResult.Failure(ImmichError.InvalidServerUrl)
       // OkHttp throws on its own thread for a header with any other character, which kills the app.
       trimmedApiKey.any { it !in '!'..'~' } -> ImmichResult.Failure(ImmichError.Unauthorized)
-      else -> connectTo(normalizedUrl, trimmedApiKey)
+      else -> hintAtHttp(connectTo(normalizedUrl, trimmedApiKey), serverUrlInput)
     }
   }
 
@@ -102,6 +102,15 @@ class ImmichRepository(
     }
     return userResult
   }
+
+  // Without a scheme in what was typed, https is only a guess.
+  private fun hintAtHttp(result: ImmichResult<UserDto>, typedUrl: String): ImmichResult<UserDto> =
+    when {
+      hasScheme(typedUrl) -> result
+      result == ImmichResult.Failure(ImmichError.Offline) ->
+        ImmichResult.Failure(ImmichError.NoHttps)
+      else -> result
+    }
 
   suspend fun signOut() = changeAccount { settingsStore.clear() }
 

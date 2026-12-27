@@ -22,6 +22,9 @@ sealed interface ImmichError {
    */
   data object Offline : ImmichError
 
+  /** Like [Offline], for an address typed without a scheme, which only https was tried for. */
+  data object NoHttps : ImmichError
+
   /** Any other non-2xx response, carrying the status code for diagnostics. */
   data class Http(val code: Int) : ImmichError
 

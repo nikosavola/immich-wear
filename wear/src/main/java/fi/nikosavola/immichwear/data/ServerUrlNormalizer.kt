@@ -4,6 +4,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 private val SCHEME_PREFIX = Regex("^[a-zA-Z][a-zA-Z0-9+.\\-]*://")
 
+internal fun hasScheme(serverUrl: String): Boolean = SCHEME_PREFIX.containsMatchIn(serverUrl.trim())
+
 /**
  * Turns whatever a user types into Settings into the exact form [fi.nikosavola.immichwear.data.api]
  * expects: `scheme://host[:port][/reverseProxyPrefix]/`, with any trailing `/api` suffix stripped.
@@ -24,7 +26,7 @@ fun normalizeServerUrl(rawInput: String): String? {
   val trimmed = rawInput.trim()
   if (trimmed.isEmpty()) return null
 
-  val withScheme = if (SCHEME_PREFIX.containsMatchIn(trimmed)) trimmed else "https://$trimmed"
+  val withScheme = if (hasScheme(trimmed)) trimmed else "https://$trimmed"
   return withScheme
     .toHttpUrlOrNull()
     ?.takeIf { it.scheme == "http" || it.scheme == "https" }
