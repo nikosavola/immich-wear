@@ -7,13 +7,11 @@ import fi.nikosavola.immichwear.data.api.dto.AssetDto
 import fi.nikosavola.immichwear.data.api.dto.AssetStatsResponseDto
 import fi.nikosavola.immichwear.data.api.dto.MemoryDto
 import fi.nikosavola.immichwear.data.api.dto.MetadataSearchRequest
-import fi.nikosavola.immichwear.data.api.dto.SearchAssetResponse
 import fi.nikosavola.immichwear.data.api.dto.UpdateAssetRequest
 import fi.nikosavola.immichwear.data.api.dto.UserDto
 import java.io.IOException
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -42,9 +40,8 @@ data class FavoriteUpdate(val assetId: String, val isFavorite: Boolean)
 /**
  * The single repository for Immich data: wraps [api] with settings-backed server address/identity.
  * Every public function returns [ImmichResult] instead of throwing for the expected failure modes
- * (auth, offline, parse). Coroutine cancellation is the one exception: every catch block below
- * rethrows [CancellationException] before anything else, so a cancelled caller sees cancellation,
- * not a wrapped "offline" failure.
+ * (auth, offline, parse). A cancelled caller still sees the cancellation, which is none of the
+ * exceptions that [runCatchingImmich] turns into failures.
  *
  * [settingsPrimed] is awaited before every request that depends on settings, so a cold start can't
  * race [api]'s synchronous credential suppliers - see [fi.nikosavola.immichwear.di.AppContainer].
@@ -103,15 +100,6 @@ class ImmichRepository(
     return userResult
   }
 
-  // Without a scheme in what was typed, https is only a guess.
-  private fun hintAtHttp(result: ImmichResult<UserDto>, typedUrl: String): ImmichResult<UserDto> =
-    when {
-      hasScheme(typedUrl) -> result
-      result == ImmichResult.Failure(ImmichError.Offline) ->
-        ImmichResult.Failure(ImmichError.NoHttps)
-      else -> result
-    }
-
   suspend fun signOut() = changeAccount { settingsStore.clear() }
 
   // Not cancellable: leaving the screen halfway would keep the photos of the last account.
@@ -124,8 +112,6 @@ class ImmichRepository(
     }
     onAccountGone()
   }
-
-  private suspend fun currentGeneration(): Int = cacheLock.withLock { cacheGeneration }
 
   private suspend fun loadCached(list: CachedList): List<AssetDto>? = cacheLock.withLock {
     assetCache.load(list)
@@ -140,14 +126,23 @@ class ImmichRepository(
    * [cachedFirstPage].
    */
   suspend fun timeline(page: Int? = null): ImmichResult<TimelinePage> =
-    cachedFirstPage(list = CachedList.TIMELINE, page = page) {
-      configured {
-        api
-          .searchMetadata(MetadataSearchRequest(size = TIMELINE_PAGE_SIZE, page = page))
-          .assets
-          .toTimelinePage()
-      }
-    }
+    cachedFirstPage(CachedList.TIMELINE, page) { search(page) }
+
+  private suspend fun search(
+    page: Int?,
+    albumIds: List<String>? = null,
+    isFavorite: Boolean? = null,
+  ): ImmichResult<TimelinePage> = configured {
+    val request =
+      MetadataSearchRequest(
+        size = TIMELINE_PAGE_SIZE,
+        albumIds = albumIds,
+        page = page,
+        isFavorite = isFavorite,
+      )
+    val found = api.searchMetadata(request).assets
+    TimelinePage(items = found.items, nextPage = found.nextPage?.toIntOrNull())
+  }
 
   /**
    * The newest asset, or null for an empty library. Asks the server for a single item instead of a
@@ -173,46 +168,22 @@ class ImmichRepository(
    * `albumIds`.
    */
   suspend fun albumAssets(albumId: String, page: Int? = null): ImmichResult<TimelinePage> =
-    configured {
-      api
-        .searchMetadata(
-          MetadataSearchRequest(size = TIMELINE_PAGE_SIZE, albumIds = listOf(albumId), page = page),
-        )
-        .assets
-        .toTimelinePage()
-    }
+    search(page, albumIds = listOf(albumId))
 
   /** Fetches one page of favorited assets, newest first. Cached like [timeline]. */
   suspend fun favorites(page: Int? = null): ImmichResult<TimelinePage> =
-    cachedFirstPage(list = CachedList.FAVORITES, page = page) {
-      configured {
-        api
-          .searchMetadata(
-            MetadataSearchRequest(size = TIMELINE_PAGE_SIZE, isFavorite = true, page = page),
-          )
-          .assets
-          .toTimelinePage()
-      }
-    }
+    cachedFirstPage(CachedList.FAVORITES, page) { search(page, isFavorite = true) }
 
   /**
    * Today's "on this day" memories - one entry per past year with a match, each carrying its own
    * assets. Not paginated: the server returns the whole day's set in one response.
    */
   suspend fun memories(): ImmichResult<List<MemoryDto>> {
-    val generationBeforeFetch = currentGeneration()
+    val generation = cacheLock.withLock { cacheGeneration }
     val result = configured { api.getMemories(LocalDate.now().toString()) }
     if (result is ImmichResult.Success) {
       val first = result.value.firstNotNullOfOrNull { it.assets.firstOrNull() }
-      cacheLock.withLock {
-        if (cacheGeneration == generationBeforeFetch) {
-          if (first != null) {
-            assetCache.save(CachedList.MEMORIES, listOf(first))
-          } else {
-            assetCache.remove(CachedList.MEMORIES)
-          }
-        }
-      }
+      updateCache(CachedList.MEMORIES, listOfNotNull(first), generation)
     }
     return result
   }
@@ -252,58 +223,47 @@ class ImmichRepository(
     return runCatchingImmich(block)
   }
 
-  // Only the first page (page == null) is ever cached or falls back: a failed load-more should
-  // not silently rewind the grid to stale cached content the user has already scrolled past. A
-  // cache hit forces TimelinePage.nextPage to null, since a cached page can't be paginated further.
-  // An empty page is never saved but instead invalidates any existing entry (e.g. every favorite
-  // got removed), and an empty (or missing) cache is always treated as a miss: an account with
-  // zero favorites would otherwise "successfully" fall back to a stale non-empty list while
-  // offline, hiding both the offline indicator and the retry action a real failure gets.
+  // Only the first page is ever cached or falls back: a failed load-more should not silently rewind
+  // the grid to stale cached content the user has already scrolled past. A cache hit forces
+  // TimelinePage.nextPage to null, since a cached page can't be paginated further.
   private suspend fun cachedFirstPage(
     list: CachedList,
     page: Int?,
     fetch: suspend () -> ImmichResult<TimelinePage>,
   ): ImmichResult<TimelinePage> {
     if (page != null && page > 1) return fetch()
-    val generationBeforeFetch = currentGeneration()
+    val generation = cacheLock.withLock { cacheGeneration }
     val result = fetch()
-    return when {
-      result is ImmichResult.Success -> {
-        cacheLock.withLock {
-          if (cacheGeneration == generationBeforeFetch) {
-            if (result.value.items.isNotEmpty()) {
-              assetCache.save(list, result.value.items)
-            } else {
-              // An authoritative "there's nothing here" must invalidate whatever was cached
-              // before (e.g. every favorite got removed) - otherwise a later offline fallback
-              // would resurrect items the server has already told us are gone.
-              assetCache.remove(list)
-            }
-          }
-        }
-        result
-      }
-      result is ImmichResult.Failure && result.error.looksOffline -> {
-        val cached = loadCached(list)?.takeIf { it.isNotEmpty() }
-        if (cached != null) {
-          ImmichResult.Success(TimelinePage(items = cached, nextPage = null), fromCache = true)
-        } else {
-          result
-        }
-      }
-      else -> {
-        result
+    if (result is ImmichResult.Success) updateCache(list, result.value.items, generation)
+    val isOffline = result is ImmichResult.Failure && result.error.looksOffline
+    val cached = if (isOffline) loadCached(list) else null
+    return cached?.let { ImmichResult.Success(TimelinePage(it, nextPage = null), fromCache = true) }
+      ?: result
+  }
+
+  // An empty list removes the entry, or an account whose favorites are all gone would get them back
+  // while offline, without the message and the retry of a real failure.
+  private suspend fun updateCache(list: CachedList, items: List<AssetDto>, generation: Int) =
+    cacheLock.withLock {
+      when {
+        generation != cacheGeneration -> Unit
+        items.isEmpty() -> assetCache.remove(list)
+        else -> assetCache.save(list, items)
       }
     }
-  }
 }
+
+// Without a scheme in what was typed, https is only a guess.
+private fun hintAtHttp(result: ImmichResult<UserDto>, typedUrl: String): ImmichResult<UserDto> =
+  when {
+    hasScheme(typedUrl) -> result
+    result == ImmichResult.Failure(ImmichError.Offline) -> ImmichResult.Failure(ImmichError.NoHttps)
+    else -> result
+  }
 
 internal suspend fun <T> runCatchingImmich(block: suspend () -> T): ImmichResult<T> =
   try {
     ImmichResult.Success(block())
-  } catch (e: CancellationException) {
-    // Coroutine cancellation must propagate, never be swallowed as an API failure.
-    throw e
   } catch (e: HttpException) {
     ImmichResult.Failure(httpError(e.code()))
   } catch (e: SerializationException) {
@@ -323,6 +283,3 @@ private val ImmichError.looksOffline: Boolean
     val isServerError = this is ImmichError.Http && code >= HTTP_SERVER_ERROR
     return this == ImmichError.Offline || isServerError
   }
-
-private fun SearchAssetResponse.toTimelinePage() =
-  TimelinePage(items = items, nextPage = nextPage?.toIntOrNull())
