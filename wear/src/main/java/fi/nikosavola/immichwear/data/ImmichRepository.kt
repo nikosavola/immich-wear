@@ -54,12 +54,12 @@ data class FavoriteUpdate(val assetId: String, val isFavorite: Boolean)
  * [onAccountGone] runs once the account is signed out or replaced, to drop its photos elsewhere.
  *
  * [assetCache] backs [timeline] and [favorites] with a disk-based offline fallback for their first
- * page only - see [cachedFirstPage]. Defaults to [NoOpAssetCache] for callers that don't need one.
+ * page only - see [cachedFirstPage].
  */
 class ImmichRepository(
   private val api: ImmichApi,
   private val settingsStore: SettingsStore,
-  private val assetCache: AssetCache = NoOpAssetCache,
+  private val assetCache: AssetCache,
   private val settingsPrimed: Deferred<Settings> = CompletableDeferred(Settings()),
   private val onAccountGone: suspend () -> Unit = {},
 ) {
@@ -127,8 +127,8 @@ class ImmichRepository(
 
   private suspend fun currentGeneration(): Int = cacheLock.withLock { cacheGeneration }
 
-  private suspend fun loadCached(key: String): List<AssetDto>? = cacheLock.withLock {
-    assetCache.load(key)
+  private suspend fun loadCached(list: CachedList): List<AssetDto>? = cacheLock.withLock {
+    assetCache.load(list)
   }
 
   /**
@@ -140,7 +140,7 @@ class ImmichRepository(
    * [cachedFirstPage].
    */
   suspend fun timeline(page: Int? = null): ImmichResult<TimelinePage> =
-    cachedFirstPage(cacheKey = TIMELINE_CACHE_KEY, page = page) {
+    cachedFirstPage(list = CachedList.TIMELINE, page = page) {
       configured {
         api
           .searchMetadata(MetadataSearchRequest(size = TIMELINE_PAGE_SIZE, page = page))
@@ -159,7 +159,7 @@ class ImmichRepository(
       api.searchMetadata(MetadataSearchRequest(size = 1)).assets.items.firstOrNull()
     }
     if (result is ImmichResult.Failure && result.error.looksOffline) {
-      val cached = loadCached(TIMELINE_CACHE_KEY)?.firstOrNull()
+      val cached = loadCached(CachedList.TIMELINE)?.firstOrNull()
       if (cached != null) return ImmichResult.Success(cached, fromCache = true)
     }
     return result
@@ -184,7 +184,7 @@ class ImmichRepository(
 
   /** Fetches one page of favorited assets, newest first. Cached like [timeline]. */
   suspend fun favorites(page: Int? = null): ImmichResult<TimelinePage> =
-    cachedFirstPage(cacheKey = FAVORITES_CACHE_KEY, page = page) {
+    cachedFirstPage(list = CachedList.FAVORITES, page = page) {
       configured {
         api
           .searchMetadata(
@@ -207,9 +207,9 @@ class ImmichRepository(
       cacheLock.withLock {
         if (cacheGeneration == generationBeforeFetch) {
           if (first != null) {
-            assetCache.save(MEMORIES_CACHE_KEY, listOf(first))
+            assetCache.save(CachedList.MEMORIES, listOf(first))
           } else {
-            assetCache.remove(MEMORIES_CACHE_KEY)
+            assetCache.remove(CachedList.MEMORIES)
           }
         }
       }
@@ -218,7 +218,7 @@ class ImmichRepository(
   }
 
   /** Whether there were memories the last time they were asked for. */
-  suspend fun expectsMemories(): Boolean = loadCached(MEMORIES_CACHE_KEY) != null
+  suspend fun expectsMemories(): Boolean = loadCached(CachedList.MEMORIES) != null
 
   /** Library-wide photo/video counts, e.g. for the companion phone app's post-login summary. */
   suspend fun assetStatistics(): ImmichResult<AssetStatsResponseDto> = configured {
@@ -260,7 +260,7 @@ class ImmichRepository(
   // zero favorites would otherwise "successfully" fall back to a stale non-empty list while
   // offline, hiding both the offline indicator and the retry action a real failure gets.
   private suspend fun cachedFirstPage(
-    cacheKey: String,
+    list: CachedList,
     page: Int?,
     fetch: suspend () -> ImmichResult<TimelinePage>,
   ): ImmichResult<TimelinePage> {
@@ -272,19 +272,19 @@ class ImmichRepository(
         cacheLock.withLock {
           if (cacheGeneration == generationBeforeFetch) {
             if (result.value.items.isNotEmpty()) {
-              assetCache.save(cacheKey, result.value.items)
+              assetCache.save(list, result.value.items)
             } else {
               // An authoritative "there's nothing here" must invalidate whatever was cached
               // before (e.g. every favorite got removed) - otherwise a later offline fallback
               // would resurrect items the server has already told us are gone.
-              assetCache.remove(cacheKey)
+              assetCache.remove(list)
             }
           }
         }
         result
       }
       result is ImmichResult.Failure && result.error.looksOffline -> {
-        val cached = loadCached(cacheKey)?.takeIf { it.isNotEmpty() }
+        val cached = loadCached(list)?.takeIf { it.isNotEmpty() }
         if (cached != null) {
           ImmichResult.Success(TimelinePage(items = cached, nextPage = null), fromCache = true)
         } else {
@@ -295,12 +295,6 @@ class ImmichRepository(
         result
       }
     }
-  }
-
-  private companion object {
-    const val TIMELINE_CACHE_KEY = "timeline"
-    const val MEMORIES_CACHE_KEY = "memories"
-    const val FAVORITES_CACHE_KEY = "favorites"
   }
 }
 
