@@ -74,7 +74,7 @@ class AlbumDetailScreenTest {
 
   private fun showAlbum(name: String) {
     server.enqueue(MockResponse().setBody("""{"assets": {"items": [], "nextPage": null}}"""))
-    val viewModel = PagedAssetsViewModel { page -> repository.albumAssets("al1", page) }
+    val viewModel = PagedAssetsViewModel({ page -> repository.albumAssets("al1", page) })
     composeRule.setContent {
       AlbumDetailScreen(
         albumName = name,

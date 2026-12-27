@@ -169,6 +169,21 @@ class WatchTasksTest(private val screen: String, private val font: Float) {
   }
 
   @Test
+  fun `take a photo out of the favorites`() {
+    openApp()
+    val photo = nameOf(server.library.first { it.id in server.favorites })
+    journey.tap(Regex("Favorites"))
+    settle()
+    journey.tap(photo)
+    journey.tap(Regex("Remove from favorites"))
+    settle()
+    journey.back()
+    settle()
+    journey.finish("remove-a-favorite")
+    assertTrue(shownNodes().none { it.spokenLabel()?.let(photo::containsMatchIn) == true })
+  }
+
+  @Test
   fun `see where the next photo was taken`() {
     openApp()
     journey.tap(Regex("Latest photo"))

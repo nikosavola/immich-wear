@@ -170,7 +170,10 @@ private fun FavoritesDestination(
   navController: NavHostController,
   shownPhotos: ShownPhotos,
 ) {
-  val viewModel = immichViewModel { PagedAssetsViewModel(appContainer.repository::favorites) }
+  val viewModel = immichViewModel {
+    val repository = appContainer.repository
+    PagedAssetsViewModel(repository::favorites, repository.favoriteUpdates)
+  }
   FavoritesScreen(
     viewModel = viewModel,
     onAssetClick = { assetId ->
@@ -255,7 +258,7 @@ private fun AlbumDetailDestination(
   albumName: String,
 ) {
   val viewModel = immichViewModel {
-    PagedAssetsViewModel { page -> appContainer.repository.albumAssets(albumId, page) }
+    PagedAssetsViewModel({ page -> appContainer.repository.albumAssets(albumId, page) })
   }
   AlbumDetailScreen(
     albumName = albumName,
