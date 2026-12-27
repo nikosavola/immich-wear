@@ -4,9 +4,11 @@ import android.graphics.Bitmap
 import androidx.test.core.app.ApplicationProvider
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.LayoutElementBuilders
+import androidx.wear.tiles.RequestBuilders
 import androidx.wear.tiles.TileBuilders
 import coil3.asImage
 import coil3.memory.MemoryCache
+import com.google.common.util.concurrent.ListenableFuture
 import fi.nikosavola.immichwear.API_KEY
 import fi.nikosavola.immichwear.FakeImmich
 import fi.nikosavola.immichwear.R
@@ -15,6 +17,9 @@ import fi.nikosavola.immichwear.string
 import fi.nikosavola.immichwear.ui.detail.formatTakenAt
 import fi.nikosavola.immichwear.ui.detail.thumbnailMemoryCacheKey
 import fi.nikosavola.immichwear.ui.navigation.ImmichRoutes
+import java.util.concurrent.CancellationException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -22,6 +27,8 @@ import okhttp3.mockwebserver.RecordedRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,6 +37,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
+private const val TIMEOUT_SECONDS = 5L
 private const val TAKEN = "2026-01-01T00:00:00Z"
 
 @RunWith(RobolectricTestRunner::class)
@@ -158,6 +166,35 @@ class TileContentTest {
     assertEquals("photo:a1", resources.version)
     assertNotNull(resources.idToImageMapping["photo:a1"]?.inlineResource)
   }
+
+  @Test
+  fun `the system gets the tile from a request, and nothing once the service is gone`() {
+    val controller = Robolectric.buildService(ImmichTileService::class.java)
+    val hold = CountDownLatch(1)
+    connect {
+      hold.await()
+      photos()
+    }
+
+    val request = controller.get().requestTile()
+    val unanswered = controller.get().requestTile()
+    controller.destroy()
+    hold.countDown()
+
+    assertThrows(CancellationException::class.java) { unanswered.get(1, TimeUnit.SECONDS) }
+    assertTrue(request.isCancelled)
+    val tile = service().requestTile().get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+    assertEquals(string(R.string.timeline_empty), message(tile))
+  }
+
+  // What the system calls, which the service doesn't make public.
+  @Suppress("UNCHECKED_CAST")
+  private fun ImmichTileService.requestTile() =
+    javaClass
+      .getDeclaredMethod("onTileRequest", RequestBuilders.TileRequest::class.java)
+      .apply { isAccessible = true }
+      .invoke(this, RequestBuilders.TileRequest.Builder().build())
+      as ListenableFuture<TileBuilders.Tile>
 
   // Robolectric crashes when it decodes a downloaded picture.
   private fun putInImageCache(vararg ids: String) {
