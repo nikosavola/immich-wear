@@ -71,7 +71,7 @@ class TileLayoutsTest {
 
   @Test
   fun `photoLayout never carries a startDestination extra`() {
-    val element = photoLayout(context, "photo:asset-1")
+    val element = photoLayout(context, "photo:asset-1", "a photo")
 
     val activity = androidActivityOf(element)
     assertNull(activity.keyToExtraMapping[ImmichRoutes.EXTRA_START_DESTINATION])

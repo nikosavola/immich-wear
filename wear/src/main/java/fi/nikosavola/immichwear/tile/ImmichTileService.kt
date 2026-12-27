@@ -20,6 +20,7 @@ import fi.nikosavola.immichwear.data.api.AssetThumbnailSize
 import fi.nikosavola.immichwear.data.api.dto.AssetDto
 import fi.nikosavola.immichwear.data.api.thumbnailUrl
 import fi.nikosavola.immichwear.di.AppContainer
+import fi.nikosavola.immichwear.ui.detail.photoName
 import fi.nikosavola.immichwear.ui.errorMessage
 import fi.nikosavola.immichwear.ui.navigation.ImmichRoutes
 import fi.nikosavola.immichwear.ui.requiresReconnect
@@ -160,7 +161,10 @@ class ImmichTileService : TileService() {
       }
       else -> {
         val resourceId = "$PHOTO_RESOURCE_ID_PREFIX${asset.id}"
-        tile(photoLayout(this, resourceId), resourcesVersion = resourceId)
+        tile(
+          photoLayout(this, resourceId, description = photoName(this, asset)),
+          resourcesVersion = resourceId,
+        )
       }
     }
 
