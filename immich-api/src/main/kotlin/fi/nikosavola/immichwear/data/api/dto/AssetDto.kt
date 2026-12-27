@@ -23,7 +23,7 @@ public data class AssetDto(
   // taken in, matching what the Immich mobile/web clients show.
   val localDateTime: String,
   /** Milliseconds, or null for static images. */
-  @Serializable(with = DurationSerializer::class) val duration: Int? = null,
+  val duration: Int? = null,
   val thumbhash: String? = null,
   // Only present on the single-asset GET /assets/{id} response, not on search/metadata results -
   // the asset detail screen's metadata panel is the only consumer.
