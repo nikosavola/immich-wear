@@ -37,6 +37,9 @@ import kotlinx.coroutines.delay
 
 private const val TITLE_LINES = 3
 private const val HEADER_ITEMS = 1
+
+// A name that just fits in one line would otherwise reach the round edge.
+private val TITLE_SIDE_PADDING = 8.dp
 private const val LOAD_MORE_ROWS = 4
 private const val DATE_LINGER_MILLIS = 800L
 private const val DATE_BACKGROUND_ALPHA = 0.7f
@@ -60,7 +63,14 @@ fun AssetGridScreen(
   ListScaffold(listState) { contentPadding ->
     TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
       item {
-        ListHeader { Text(text = title, maxLines = TITLE_LINES, overflow = TextOverflow.Ellipsis) }
+        ListHeader {
+          Text(
+            text = title,
+            maxLines = TITLE_LINES,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = TITLE_SIDE_PADDING),
+          )
+        }
       }
       assetGridItems(
         uiState = uiState,

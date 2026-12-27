@@ -5,8 +5,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.test.core.app.ApplicationProvider
@@ -14,6 +16,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
 import fi.nikosavola.immichwear.TestImmichApp
+import fi.nikosavola.immichwear.assumeFormOnWatch
 import fi.nikosavola.immichwear.data.api.dto.AssetDto
 import fi.nikosavola.immichwear.ui.MainActivity
 import fi.nikosavola.immichwear.ui.detail.formatTakenAt
@@ -38,6 +41,7 @@ private const val QUIET_ROUNDS = 4
 private const val QUIET_MILLIS = 25L
 private const val PAST_THE_CACHE = 9
 private const val CAPTION_GONE_MILLIS = 6_000L
+private const val RESULT_GONE_MILLIS = 2_000L
 private const val FAILURE_GONE_MILLIS = 10_000L
 private const val DOUBLE_TAP_MILLIS = 1_000L
 private const val TO_THE_TOP = 3
@@ -343,12 +347,41 @@ class WatchTasksTest(private val screen: String, private val font: Float) {
     settle()
     sweep.walk("album")
     journey.back()
+    journey.tap(Regex("Kitchen"))
+    settle()
+    sweep.walk("empty-album")
     journey.back()
+    journey.back()
+    for (list in listOf("Favorites", "All photos")) {
+      journey.tap(Regex(list))
+      settle()
+      sweep.walk(list.filter(Char::isLetter), maxSwipes = 2)
+      journey.back()
+    }
     journey.tap(Regex("Latest photo"))
     settle()
     sweep.walk("photo", maxSwipes = 0)
     journey.tap(Regex("Details"))
     sweep.walk("details")
+    assertEquals("", sweep.problems.joinToString("\n"))
+  }
+
+  @Test
+  fun `a sign-in that failed is explained above the form`() {
+    assumeFormOnWatch()
+    val sweep = ScreenSweep(rule, File("build/screen-sweep/$name"), round = true, settle = ::settle)
+    openApp()
+    journey.tap(Regex("Settings"))
+    journey.tap(Regex("Sign out"))
+    journey.tap(Regex("Sign out"))
+    settle()
+    val fields = rule.onAllNodes(hasSetTextAction())
+    fields[0].performTextInput("localhost:1")
+    fields[1].performTextInput(DEMO_KEY)
+    journey.tap(Regex("Connect"))
+    rule.mainClock.advanceTimeBy(RESULT_GONE_MILLIS)
+    journey.await(Regex("start the address with http"))
+    sweep.walk("sign-in-failed")
     assertEquals("", sweep.problems.joinToString("\n"))
   }
 
