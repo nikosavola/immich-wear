@@ -66,7 +66,8 @@ fun BigButtonRow(
         Column(
           horizontalAlignment = Alignment.CenterHorizontally,
           // The rounded ends narrow the lower half, where the word is.
-          modifier = Modifier.clearAndSetSemantics {}.padding(horizontal = 8.dp),
+          modifier =
+            Modifier.clearAndSetSemantics {}.padding(start = 6.dp, end = 6.dp, bottom = 4.dp),
         ) {
           Icon(painterResource(button.icon), contentDescription = null, Modifier.size(24.dp))
           WordThatFits(stringResource(button.label), style)
