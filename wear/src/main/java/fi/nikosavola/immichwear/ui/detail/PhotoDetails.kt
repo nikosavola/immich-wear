@@ -66,7 +66,11 @@ internal fun PhotoDetailsList(
   ) {
     item {
       ListHeader {
-        Text(text = formatTakenAt(context, asset.localDateTime), textAlign = TextAlign.Center)
+        Text(
+          text = formatTakenAt(context, asset.localDateTime),
+          textAlign = TextAlign.Center,
+          modifier = Modifier.padding(horizontal = 8.dp),
+        )
       }
     }
     asset.exifInfo?.let(::formatLocation)?.let { place ->
