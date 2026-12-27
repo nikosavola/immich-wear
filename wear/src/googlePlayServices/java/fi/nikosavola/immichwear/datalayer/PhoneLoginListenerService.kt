@@ -16,9 +16,9 @@ private const val TAG = "PhoneLogin"
  * the outcome - see [PhoneLoginHandler] for the actual connect logic.
  *
  * `onMessageReceived` already runs off the main thread (a Play Services binder thread), and
- * [fi.nikosavola.immichwear.data.ImmichRepository.connect] is a single bounded HTTP call (OkHttp's
- * own connect/read timeouts apply), so blocking here with [runBlocking] is the pragmatic choice
- * over standing up a longer-lived coroutine scope for a one-shot service callback.
+ * [fi.nikosavola.immichwear.data.ImmichRepository.connect] is bounded by OkHttp's timeouts, so
+ * blocking here with [runBlocking] is the pragmatic choice over standing up a longer-lived
+ * coroutine scope for a one-shot service callback.
  */
 class PhoneLoginListenerService : WearableListenerService() {
   override fun onMessageReceived(event: MessageEvent) {

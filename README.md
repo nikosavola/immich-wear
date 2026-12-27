@@ -61,7 +61,7 @@ See [CONTRIBUTING.md](.github/CONTRIBUTING.md) for the full development setup.
 
 ## Configuration
 
-This app ships as two flavors with different sign-in flows:
+This app ships as three flavors with different sign-in flows:
 
 - **`direct`** - type the server URL and API key directly on the watch. The straightforward
   option if you're building from source for yourself.
@@ -69,6 +69,7 @@ This app ships as two flavors with different sign-in flows:
   Store guidelines discourage typing credentials on a watch, so this flavor hides that entry
   entirely: install the **Immich Wear** companion app on your phone, sign in there, and it
   pushes the server URL and API key to the watch over the Wear OS Data Layer.
+- **`fdroid`** - like `direct`, without the companion app, which needs Google Play Services.
 
 Either way, sign-in happens exactly once - after that, the watch app works entirely on its own.
 

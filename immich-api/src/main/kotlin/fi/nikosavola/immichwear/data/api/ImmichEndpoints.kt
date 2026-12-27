@@ -1,7 +1,7 @@
 package fi.nikosavola.immichwear.data.api
 
 // Retrofit needs a syntactically valid absolute base URL at build time, but the real server
-// address is runtime config (self-hosted, entered in Settings). ImmichApiFactory builds Retrofit
+// address is runtime config (self-hosted, entered in Settings). createImmichClients builds Retrofit
 // against this placeholder host, then DynamicBaseUrlInterceptor rewrites every outgoing request to
 // the real server. Coil image requests use the same placeholder + the same OkHttpClient (see
 // AppContainer), so a thumbnail URL can be built here from just an asset id, with no dependency on

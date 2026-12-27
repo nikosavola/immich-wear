@@ -2,9 +2,9 @@
 
 ## Setup
 
-This is a two-module Gradle project: `:wear` (the watch app, in `direct`, `fdroid`, and `playstore`
-flavors - see [wear/build.gradle.kts](../wear/build.gradle.kts)) and `:mobile` (the phone
-companion). It builds with Java 27 and the Android SDK platform 37.2. The Gradle wrapper is
+This is a three-module Gradle project: `:wear` (the watch app, in `direct`, `fdroid`, and `playstore`
+flavors - see [wear/build.gradle.kts](../wear/build.gradle.kts)), `:mobile` (the phone companion)
+and `:immich-api` (the client for the server, also published on its own). It builds with Java 27 and the Android SDK platform 37.2. The Gradle wrapper is
 committed and fetches the JDK that it compiles with, so any JDK from 21 on can start it:
 
 ```bash

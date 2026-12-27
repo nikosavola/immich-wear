@@ -32,8 +32,4 @@ class LoginViewModel(
     mutableUiState.value = LoginUiState.Sending
     mutableUiState.value = LoginUiState.Result(sendToWatch(serverUrl, apiKey))
   }
-
-  fun reset() {
-    mutableUiState.value = LoginUiState.Idle
-  }
 }
