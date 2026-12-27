@@ -25,11 +25,17 @@ private const val EDGE_BAND = 0.25f
 // Height of a capital letter as a share of the font size.
 private const val CAP_HEIGHT = 0.72f
 
+// Wear's scaffold brings its clock back two seconds after the last scroll, over whatever is there.
+private const val CLOCK_RETURNS_MILLIS = 3_000L
+private const val CLOCK_TAG = "time_text"
+private const val CLOCK_WIDTH_DP = 40f
+private const val CLOCK_BOTTOM_DP = 19f
+
 /**
  * Scrolls a screen from top to bottom and collects [problems] at each stop: text too close to the
  * edge, cut text, words broken in the middle, controls that are too small or have no spoken label,
- * elements that hide others from a screen reader, and controls that are read out twice. Each stop
- * is saved to [dir], to look at.
+ * elements that hide others from a screen reader, controls that are read out twice, and text under
+ * the clock of a round watch. Each stop is saved to [dir], to look at.
  */
 internal class ScreenSweep(
   private val rule: ComposeTestRule,
@@ -57,6 +63,7 @@ internal class ScreenSweep(
     var previous: List<Offset>? = null
     for (step in 0..maxSwipes) {
       settle()
+      if (round && step > 0) rule.mainClock.advanceTimeBy(CLOCK_RETURNS_MILLIS)
       val positions = textNodes().map { it.positionInRoot }
       val atEnd = positions == previous
       check(screen, atTop = opensAtTop && step == 0, atEnd = atEnd)
@@ -80,6 +87,8 @@ internal class ScreenSweep(
     nodes(unmerged = true).filter { SemanticsActions.GetTextLayoutResult in it.config }
 
   private fun check(screen: String, atTop: Boolean, atEnd: Boolean) {
+    val clockShows =
+      nodes(unmerged = true).any { it.config.getOrNull(SemanticsProperties.TestTag) == CLOCK_TAG }
     for (node in textNodes()) {
       val layouts = mutableListOf<TextLayoutResult>()
       val _ = node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
@@ -88,6 +97,7 @@ internal class ScreenSweep(
         checkMargins(screen, node, layout, atTop, atEnd)
         checkWholeText(screen, layout)
       }
+      if (layout != null && clockShows) checkUnderClock(screen, node, layout)
     }
     val nodes = nodes()
     nodes.filter { it.isControl() && !it.boundsInRoot.isEmpty }.forEach { checkControl(screen, it) }
@@ -124,13 +134,32 @@ internal class ScreenSweep(
           corners.minOf { minOf(it.x, window.width - it.x) }
         }
       if (corners.all { it.y in band } && clearance < safeMarginDp * density.density) {
-        val text = layout.layoutInput.text.text
-        val shown = text.substring(layout.getLineStart(line), layout.getLineEnd(line)).trim()
+        val shown = layout.textOf(line)
         val dp = (clearance / density.density).roundToInt()
         if (shown.isNotEmpty()) problems += "$screen: \"$shown\" is ${dp}dp from the edge"
       }
     }
   }
+
+  private fun checkUnderClock(screen: String, node: SemanticsNode, layout: TextLayoutResult) {
+    val coordinates = node.layoutInfo.coordinates
+    val density = layout.layoutInput.density
+    val middle = coordinates.findRootCoordinates().size.width / 2f
+    val reach = CLOCK_WIDTH_DP / 2 * density.density * density.fontScale
+    val bottom = CLOCK_BOTTOM_DP * density.density * density.fontScale
+    val capHeight = with(density) { layout.layoutInput.style.fontSize.toPx() } * CAP_HEIGHT
+    repeat(layout.lineCount) { line ->
+      val baseline = layout.getLineBaseline(line)
+      val start = coordinates.localToRoot(Offset(layout.getLineLeft(line), baseline - capHeight))
+      val end = coordinates.localToRoot(Offset(layout.getLineRight(line), baseline))
+      val covered =
+        start.y < bottom && end.y > 0 && start.x < middle + reach && end.x > middle - reach
+      if (covered) problems += """$screen: the clock covers "${layout.textOf(line)}""""
+    }
+  }
+
+  private fun TextLayoutResult.textOf(line: Int) =
+    layoutInput.text.text.substring(getLineStart(line), getLineEnd(line)).trim()
 
   private fun checkWholeText(screen: String, layout: TextLayoutResult) {
     val text = layout.layoutInput.text.text
