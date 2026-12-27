@@ -28,7 +28,9 @@ from a tile, all from your wrist. Not affiliated with or endorsed by the Immich 
 
 - A Wear OS 3+ watch (Android API 30 or newer)
 - A self-hosted [Immich](https://immich.app/) server you can reach from the watch, and an API
-  key for it (**Account settings > API Keys** in the Immich web UI)
+  key for it (**Account settings > API Keys** in the Immich web UI). The key needs the permissions
+  `user.read`, `asset.read`, `asset.view`, `asset.update`, `asset.statistics`, `album.read` and
+  `memory.read`.
 
 ## Installation
 

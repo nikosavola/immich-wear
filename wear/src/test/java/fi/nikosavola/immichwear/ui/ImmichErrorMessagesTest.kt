@@ -14,6 +14,11 @@ class ImmichErrorMessagesTest {
   }
 
   @Test
+  fun `a key with too few permissions is told apart from a wrong one`() {
+    assertEquals(R.string.error_forbidden, errorMessageRes(ImmichError.Http(403)))
+  }
+
+  @Test
   fun `other answers keep their code`() {
     listOf(500, 505, 429).forEach { code ->
       assertEquals(R.string.error_http, errorMessageRes(ImmichError.Http(code)))
