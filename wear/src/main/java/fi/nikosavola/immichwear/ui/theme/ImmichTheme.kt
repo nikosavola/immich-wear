@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.wear.compose.material3.ColorScheme
 import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.MotionScheme
 import androidx.wear.compose.material3.dynamicColorScheme
 
 // Wear Compose Material3's own default scheme already uses pure black for `background` (see
@@ -25,9 +26,10 @@ internal fun blackBackground(scheme: ColorScheme?): ColorScheme? =
 fun ImmichTheme(content: @Composable () -> Unit) {
   val context = LocalContext.current
   val dynamicScheme = remember(context) { blackBackground(dynamicColorScheme(context)) }
+  val motion = remember { MotionScheme.expressive() }
   if (dynamicScheme != null) {
-    MaterialTheme(colorScheme = dynamicScheme, content = content)
+    MaterialTheme(colorScheme = dynamicScheme, motionScheme = motion, content = content)
   } else {
-    MaterialTheme(content = content)
+    MaterialTheme(motionScheme = motion, content = content)
   }
 }
