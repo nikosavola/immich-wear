@@ -42,13 +42,14 @@ fun photoLayout(
   context: Context,
   resourceId: String,
   description: String,
+  startDestination: String,
 ): LayoutElementBuilders.LayoutElement =
   LayoutElementBuilders.Box.Builder()
     .setWidth(DimensionBuilders.expand())
     .setHeight(DimensionBuilders.expand())
     .setModifiers(
       ModifiersBuilders.Modifiers.Builder()
-        .setClickable(openAppClickable(context))
+        .setClickable(openAppClickable(context, startDestination))
         .setSemantics(
           ModifiersBuilders.Semantics.Builder().setContentDescription(description).build(),
         )
@@ -64,9 +65,7 @@ fun photoLayout(
     )
     .build()
 
-// startDestination, when non-null, opens straight to that NavHost route instead of Home - used to
-// send the signed-out tile's tap directly to Settings rather than making the user tap through Home
-// first.
+// startDestination is the route that a tap opens instead of Home, see ImmichRoutes.fromTile.
 fun messageLayout(
   context: Context,
   message: String,

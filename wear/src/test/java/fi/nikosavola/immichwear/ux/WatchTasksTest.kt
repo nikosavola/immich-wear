@@ -1,5 +1,6 @@
 package fi.nikosavola.immichwear.ux
 
+import android.content.Intent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.click
@@ -9,12 +10,14 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
 import fi.nikosavola.immichwear.TestImmichApp
 import fi.nikosavola.immichwear.data.api.dto.AssetDto
 import fi.nikosavola.immichwear.ui.MainActivity
 import fi.nikosavola.immichwear.ui.detail.formatTakenAt
+import fi.nikosavola.immichwear.ui.navigation.ImmichRoutes
 import java.io.File
 import java.time.LocalDate
 import java.util.concurrent.CountDownLatch
@@ -178,6 +181,43 @@ class WatchTasksTest(private val screen: String, private val font: Float) {
     journey.tap(nameOf(server.library[20]))
     nextPhoto(server.library[21])
     journey.finish("show-an-album")
+  }
+
+  @Test
+  fun `the photo of the tile opens when it is tapped, also while the app is open`() {
+    openApp()
+    val (first, second) = server.library.filter { it.id in server.favorites }
+    for (photo in listOf(first, second)) {
+      tapTile(photo)
+      assertShows(photo)
+    }
+    journey.back()
+    settle()
+    journey.await(Regex("Latest photo"))
+  }
+
+  @Test
+  fun `the tile's favorite is followed by the next one, whatever list was open before`() {
+    openApp()
+    journey.tap(Regex("All photos"))
+    settle()
+    journey.tap(nameOf(server.library.first()))
+    settle()
+    val (first, second) = server.library.filter { it.id in server.favorites }
+    tapTile(first)
+    nextPhoto(second)
+  }
+
+  private fun tapTile(photo: AssetDto) {
+    val intent =
+      Intent(rule.activity, MainActivity::class.java)
+        .putExtra(
+          ImmichRoutes.EXTRA_START_DESTINATION,
+          ImmichRoutes.assetDetailFromFavorites(photo.id),
+        )
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    rule.runOnUiThread { instrumentation.callActivityOnNewIntent(rule.activity, intent) }
+    settle()
   }
 
   @Test

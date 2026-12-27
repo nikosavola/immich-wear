@@ -32,6 +32,7 @@
             android:name=".ui.MainActivity"
             android:exported="true"
             android:enableOnBackInvokedCallback="true"
+            android:launchMode="singleTop"
             android:taskAffinity="fi.nikosavola.immichwear.main"
             android:theme="@style/Theme.App.Starting">
             <intent-filter>

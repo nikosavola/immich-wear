@@ -128,6 +128,14 @@ class TileContentTest {
   }
 
   @Test
+  fun `a tap on the photo opens it in the list it is from`() {
+    connect { isFavorites -> if (isFavorites) photos() else photos("recent") }
+    putInImageCache("recent")
+
+    assertEquals(ImmichRoutes.assetDetailFromTimeline("recent"), opens(tile()))
+  }
+
+  @Test
   fun `a screen reader hears when the photo was taken`() {
     connect { photos("a1") }
     putInImageCache("a1")
