@@ -19,6 +19,7 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,9 +58,9 @@ class TileContentTest {
     return MockResponse().setBody("""{"assets": {"items": [$items], "nextPage": null}}""")
   }
 
-  private fun tile(): TileBuilders.Tile = runBlocking {
-    Robolectric.buildService(ImmichTileService::class.java).get().buildTile(app.appContainer)
-  }
+  private fun service() = Robolectric.buildService(ImmichTileService::class.java).get()
+
+  private fun tile(): TileBuilders.Tile = runBlocking { service().buildTile(app.appContainer) }
 
   private fun box(tile: TileBuilders.Tile): LayoutElementBuilders.Box =
     tile.tileTimeline!!.timelineEntries.single().layout!!.root as LayoutElementBuilders.Box
@@ -129,6 +130,18 @@ class TileContentTest {
     putInImageCache("recent")
 
     assertEquals("photo:recent", tile().resourcesVersion)
+  }
+
+  @Test
+  fun `the photo is still there when the system asks a new service for it`() {
+    connect { photos("a1") }
+    putInImageCache("a1")
+    val version = tile().resourcesVersion
+
+    val resources = runBlocking { service().buildResources(app.appContainer, version) }
+
+    assertEquals("photo:a1", resources.version)
+    assertNotNull(resources.idToImageMapping["photo:a1"]?.inlineResource)
   }
 
   // Robolectric crashes when it decodes a downloaded picture.

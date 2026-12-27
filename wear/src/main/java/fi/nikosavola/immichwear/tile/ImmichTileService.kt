@@ -61,32 +61,35 @@ internal fun centerCropSquareScaled(bitmap: Bitmap, sizePx: Int): Bitmap {
  * ViewModel.
  */
 class ImmichTileService : TileService() {
-  // SupervisorJob: an exception from one onTileRequest's coroutine must not cancel this scope's
+  // SupervisorJob: an exception from one request's coroutine must not cancel this scope's
   // Job and silently take every subsequent tile refresh down with it.
   private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-  // Set by onTileRequest just before it returns, read moments later by onTileResourcesRequest for
-  // the same refresh cycle - the system always pairs the two calls per bind, so a single mutable
-  // field (not a cache keyed by request) is enough to hand the picked photo's bytes across.
-  @Volatile private var pendingPhoto: PendingPhoto? = null
-
-  private class PendingPhoto(val resourceId: String, val rgb565: ByteArray)
+  private val appContainer: AppContainer
+    get() = (applicationContext as ImmichApp).appContainer
 
   override fun onTileRequest(
     requestParams: RequestBuilders.TileRequest,
-  ): ListenableFuture<TileBuilders.Tile> {
-    val future = CompletableListenableFuture<TileBuilders.Tile>()
-    val appContainer = (applicationContext as ImmichApp).appContainer
+  ): ListenableFuture<TileBuilders.Tile> = future { buildTile(appContainer) }
+
+  override fun onTileResourcesRequest(
+    requestParams: RequestBuilders.ResourcesRequest,
+  ): ListenableFuture<ResourceBuilders.Resources> = future {
+    buildResources(appContainer, requestParams.version)
+  }
+
+  private fun <T> future(build: suspend () -> T): ListenableFuture<T> {
+    val future = CompletableListenableFuture<T>()
     // LAZY, plus wiring future.onCancel before starting: guarantees the Job is assigned before the
     // coroutine body can run, so a cancel() racing the launch can never see a null job.
     val job =
       serviceScope.launch(start = CoroutineStart.LAZY) {
         try {
-          future.set(buildTile(appContainer))
+          future.set(build())
         } catch (e: CancellationException) {
           throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-          // Deliberately generic: buildTile can throw from OkHttp/Coil decoding, from the
+          // Deliberately generic: building can throw from OkHttp/Coil decoding, from the
           // protolayout builders, or from anything else in its call graph, and any of those must
           // complete the future exceptionally rather than escape this launch and crash the whole
           // app process from a background tile refresh.
@@ -103,78 +106,72 @@ class ImmichTileService : TileService() {
     super.onDestroy()
   }
 
-  override fun onTileResourcesRequest(
-    requestParams: RequestBuilders.ResourcesRequest,
-  ): ListenableFuture<ResourceBuilders.Resources> {
-    val future = CompletableListenableFuture<ResourceBuilders.Resources>()
-    val photo = pendingPhoto
-    val resourcesBuilder =
-      ResourceBuilders.Resources.Builder().setVersion(photo?.resourceId.orEmpty())
-    if (photo != null) {
-      resourcesBuilder.addIdToImageMapping(
-        photo.resourceId,
-        inlineImage(photo.rgb565, TILE_IMAGE_SIZE_PX),
-      )
+  // Knows the photo from the version alone, because the system can ask another instance of this
+  // service than the one that built the tile, even in a new process.
+  internal suspend fun buildResources(
+    appContainer: AppContainer,
+    version: String,
+  ): ResourceBuilders.Resources {
+    val resources = ResourceBuilders.Resources.Builder().setVersion(version)
+    if (version.startsWith(PHOTO_RESOURCE_ID_PREFIX)) {
+      // The image loader only knows the server and its key once the settings were read.
+      val _ = appContainer.settingsStore.currentSettings()
+      val photo = loadThumbnail(appContainer, version.removePrefix(PHOTO_RESOURCE_ID_PREFIX))
+      if (photo != null) {
+        val square = centerCropSquareScaled(photo, TILE_IMAGE_SIZE_PX)
+        resources.addIdToImageMapping(
+          version,
+          inlineImage(toRgb565Bytes(square), TILE_IMAGE_SIZE_PX),
+        )
+      }
     }
-    future.set(resourcesBuilder.build())
-    return future
+    return resources.build()
   }
 
   internal suspend fun buildTile(appContainer: AppContainer): TileBuilders.Tile {
     val settings = appContainer.settingsStore.currentSettings()
-    val rootLayout =
-      if (settings.serverUrl == null || settings.apiKey == null) {
-        pendingPhoto = null
-        messageLayout(
-          this,
-          getString(R.string.home_not_connected),
-          startDestination = ImmichRoutes.SETTINGS,
-        )
-      } else {
-        when (val picked = pickRandomAsset(appContainer)) {
-          is ImmichResult.Success -> assetLayout(appContainer, picked.value)
-          is ImmichResult.Failure -> errorLayout(picked.error)
-        }
-      }
-
-    return TileBuilders.Tile.Builder()
-      .setResourcesVersion(pendingPhoto?.resourceId.orEmpty())
-      .setFreshnessIntervalMillis(FRESHNESS_INTERVAL_MILLIS)
-      .setTileTimeline(
-        TimelineBuilders.Timeline.Builder()
-          .addTimelineEntry(
-            TimelineBuilders.TimelineEntry.Builder()
-              .setLayout(LayoutElementBuilders.Layout.Builder().setRoot(rootLayout).build())
-              .build(),
-          )
-          .build(),
-      )
-      .build()
-  }
-
-  private suspend fun assetLayout(
-    appContainer: AppContainer,
-    asset: AssetDto?,
-  ): LayoutElementBuilders.LayoutElement {
-    val bitmap = asset?.let { fetchThumbnail(appContainer, it) }
-    if (asset == null || bitmap == null) {
-      pendingPhoto = null
-      val message = if (asset == null) R.string.timeline_empty else R.string.error_offline
-      return messageLayout(this, getString(message))
+    if (settings.serverUrl == null || settings.apiKey == null) {
+      val message = getString(R.string.home_not_connected)
+      return tile(messageLayout(this, message, startDestination = ImmichRoutes.SETTINGS))
     }
-    val resourceId = "$PHOTO_RESOURCE_ID_PREFIX${asset.id}"
-    pendingPhoto = PendingPhoto(resourceId, toRgb565Bytes(bitmap))
-    return photoLayout(this, resourceId)
+    return when (val picked = pickRandomAsset(appContainer)) {
+      is ImmichResult.Success -> assetTile(appContainer, picked.value)
+      is ImmichResult.Failure -> errorTile(picked.error)
+    }
   }
 
-  private fun errorLayout(error: ImmichError): LayoutElementBuilders.LayoutElement {
-    pendingPhoto = null
-    return messageLayout(
-      this,
-      errorMessage(this, error),
-      startDestination = ImmichRoutes.SETTINGS.takeIf { requiresReconnect(error) },
+  private fun tile(
+    layout: LayoutElementBuilders.LayoutElement,
+    resourcesVersion: String = "",
+  ): TileBuilders.Tile =
+    TileBuilders.Tile.Builder()
+      .setResourcesVersion(resourcesVersion)
+      .setFreshnessIntervalMillis(FRESHNESS_INTERVAL_MILLIS)
+      .setTileTimeline(TimelineBuilders.Timeline.fromLayoutElement(layout))
+      .build()
+
+  private suspend fun assetTile(appContainer: AppContainer, asset: AssetDto?): TileBuilders.Tile =
+    when {
+      asset == null -> {
+        tile(messageLayout(this, getString(R.string.timeline_empty)))
+      }
+      loadThumbnail(appContainer, asset.id) == null -> {
+        tile(messageLayout(this, getString(R.string.error_offline)))
+      }
+      else -> {
+        val resourceId = "$PHOTO_RESOURCE_ID_PREFIX${asset.id}"
+        tile(photoLayout(this, resourceId), resourcesVersion = resourceId)
+      }
+    }
+
+  private fun errorTile(error: ImmichError): TileBuilders.Tile =
+    tile(
+      messageLayout(
+        this,
+        errorMessage(this, error),
+        startDestination = ImmichRoutes.SETTINGS.takeIf { requiresReconnect(error) },
+      ),
     )
-  }
 
   // Null for an empty library.
   private suspend fun pickRandomAsset(appContainer: AppContainer): ImmichResult<AssetDto?> {
@@ -188,12 +185,11 @@ class ImmichTileService : TileService() {
     }
   }
 
-  private suspend fun fetchThumbnail(appContainer: AppContainer, asset: AssetDto): Bitmap? {
+  private suspend fun loadThumbnail(appContainer: AppContainer, assetId: String): Bitmap? {
     val request =
-      ImageRequest.Builder(this).data(thumbnailUrl(asset.id, AssetThumbnailSize.THUMBNAIL)).build()
+      ImageRequest.Builder(this).data(thumbnailUrl(assetId, AssetThumbnailSize.THUMBNAIL)).build()
     val result = appContainer.imageLoader.execute(request)
-    val bitmap = ((result as? SuccessResult)?.image as? BitmapImage)?.bitmap ?: return null
-    return centerCropSquareScaled(bitmap, TILE_IMAGE_SIZE_PX)
+    return ((result as? SuccessResult)?.image as? BitmapImage)?.bitmap
   }
 
   /**
