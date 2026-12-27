@@ -205,7 +205,7 @@ class ImmichRepositoryAssetCacheTest {
     repository.connect(url, "new")
     fetchWhileClearing?.join()
 
-    assertEquals(listOf("of-new"), immich.assetCache.load("timeline")?.map { it.id })
+    assertEquals(listOf("of-new"), immich.assetCache.load(CachedList.TIMELINE)?.map { it.id })
   }
 
   @Test
@@ -262,7 +262,7 @@ class ImmichRepositoryAssetCacheTest {
     hold.countDown()
     fetch.join()
 
-    assertNull(immich.assetCache.load("timeline"))
+    assertNull(immich.assetCache.load(CachedList.TIMELINE))
   }
 
   @Test
@@ -286,7 +286,7 @@ class ImmichRepositoryAssetCacheTest {
     isClearing.await()
     signOut.cancelAndJoin()
 
-    assertNull(immich.assetCache.load("timeline"))
+    assertNull(immich.assetCache.load(CachedList.TIMELINE))
     assertTrue(isAccountGone)
   }
 
@@ -298,7 +298,7 @@ class ImmichRepositoryAssetCacheTest {
 
     immich.repository.signOut()
 
-    assertNull(immich.assetCache.load("timeline"))
+    assertNull(immich.assetCache.load(CachedList.TIMELINE))
   }
 
   @Test
@@ -306,11 +306,11 @@ class ImmichRepositoryAssetCacheTest {
     connect()
     immich.server.enqueue(assetsPage("a1"))
     immich.repository.timeline()
-    assertEquals(listOf("a1"), immich.assetCache.load("timeline")?.map { it.id })
+    assertEquals(listOf("a1"), immich.assetCache.load(CachedList.TIMELINE)?.map { it.id })
 
     connect() // simulates signing into a different (or the same) server again
 
-    assertNull(immich.assetCache.load("timeline"))
+    assertNull(immich.assetCache.load(CachedList.TIMELINE))
   }
 
   @Test
@@ -325,7 +325,10 @@ class ImmichRepositoryAssetCacheTest {
 
     assertEquals("n1", (result as ImmichResult.Success).value?.id)
     assertTrue(immich.server.takeRequest().body.readUtf8().contains(""""size":1"""))
-    assertEquals(listOf("a1", "a2", "a3"), immich.assetCache.load("timeline")?.map { it.id })
+    assertEquals(
+      listOf("a1", "a2", "a3"),
+      immich.assetCache.load(CachedList.TIMELINE)?.map { it.id },
+    )
   }
 
   @Test
@@ -338,7 +341,7 @@ class ImmichRepositoryAssetCacheTest {
     val result = immich.repository.latestAsset()
 
     assertNull((result as ImmichResult.Success).value)
-    assertEquals(listOf("a1", "a2"), immich.assetCache.load("timeline")?.map { it.id })
+    assertEquals(listOf("a1", "a2"), immich.assetCache.load(CachedList.TIMELINE)?.map { it.id })
   }
 
   @Test
