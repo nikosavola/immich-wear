@@ -1,0 +1,9 @@
+- Search your photos by describing them
+- Put a random favorite on your watch face
+- Shared albums show everyone's photos, also on older servers
+- Photos load again from Immich servers older than version 3
+- Jump to the photos of a day
+- Pull a list down to refresh it
+- Photos load in full size when you zoom in
+- A double pinch scrolls lists and goes to the next photo (Wear OS 7)
+- Clearer messages when signing in fails
