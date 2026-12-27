@@ -18,6 +18,7 @@ fun errorMessageRes(error: ImmichError): Int =
   when (error) {
     is ImmichError.Unauthorized -> R.string.error_unauthorized
     is ImmichError.Offline -> R.string.error_offline
+    is ImmichError.NoHttps -> R.string.error_no_https
     is ImmichError.Http ->
       when (error.code) {
         HTTP_FORBIDDEN -> R.string.error_forbidden

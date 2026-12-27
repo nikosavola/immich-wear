@@ -117,6 +117,21 @@ class ImmichRepositoryTest {
   }
 
   @Test
+  fun `an address without a scheme says that only https was tried`() = runTest {
+    val address = "${server.hostName}:${server.port}"
+    server.shutdown()
+
+    assertEquals(
+      ImmichResult.Failure(ImmichError.NoHttps),
+      repository.connect(address, API_KEY),
+    )
+    assertEquals(
+      ImmichResult.Failure(ImmichError.Offline),
+      repository.connect("https://$address", API_KEY),
+    )
+  }
+
+  @Test
   fun `connect with a rejected key does not leave credentials persisted`() = runTest {
     server.enqueue(MockResponse().setResponseCode(401))
 
