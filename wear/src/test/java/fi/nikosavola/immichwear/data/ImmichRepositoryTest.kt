@@ -2,6 +2,8 @@ package fi.nikosavola.immichwear.data
 
 import fi.nikosavola.immichwear.API_KEY
 import fi.nikosavola.immichwear.FakeImmich
+import java.time.LocalDate
+import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -262,6 +264,27 @@ class ImmichRepositoryTest {
     val recorded = immich.server.takeRequest()
     assertEquals("/api/search/metadata", recorded.path)
     assertEquals("""{"size":30,"order":"desc","albumIds":["al1"]}""", recorded.body.readUtf8())
+  }
+
+  @Test
+  fun `a list until a day includes that whole day where the watch is`() = runTest {
+    val home = TimeZone.getDefault()
+    TimeZone.setDefault(TimeZone.getTimeZone("Europe/Helsinki"))
+    try {
+      immich.connect()
+      immich.server.enqueue(
+        MockResponse().setBody("""{"assets": {"items": [], "nextPage": null}}"""),
+      )
+
+      immich.repository.timeline(page = 2, until = LocalDate.of(2024, 6, 3))
+    } finally {
+      TimeZone.setDefault(home)
+    }
+
+    assertEquals(
+      """{"size":30,"order":"desc","page":2,"takenBefore":"2024-06-03T21:00:00Z"}""",
+      immich.server.takeRequest().body.readUtf8(),
+    )
   }
 
   @Test

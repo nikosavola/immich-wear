@@ -24,8 +24,10 @@ import fi.nikosavola.immichwear.data.api.dto.UpdateAssetRequest
 import fi.nikosavola.immichwear.data.api.dto.UserDto
 import fi.nikosavola.immichwear.data.api.immichJson
 import java.io.IOException
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
@@ -41,6 +43,8 @@ internal const val DEMO_KEY = "demo-key"
 internal const val DEMO_EMAIL = "maria.lindqvist@example.org"
 
 private const val PHOTOS = 100
+private const val FIRST_OLD_PHOTO = 300
+private const val OLD_PHOTOS = 40
 private const val PREVIEW_PX = 480
 
 /** An Immich server with a library of drawn photos, for looking at the app as its users see it. */
@@ -74,7 +78,8 @@ internal class DemoServer {
 
   private val newest: LocalDateTime = LocalDate.now().atTime(9, 41)
   val library: List<AssetDto> =
-    List(PHOTOS) { index -> asset(index, newest.minusHours(index * 7L)) }
+    List(PHOTOS) { index -> asset(index, newest.minusHours(index * 7L)) } +
+      List(OLD_PHOTOS) { asset(FIRST_OLD_PHOTO + it, newest.minusYears(1).minusDays(it.toLong())) }
 
   private val albums =
     listOf(
@@ -161,13 +166,18 @@ internal class DemoServer {
       when {
         request.isFavorite == true -> library.filter { it.id in favorites }
         album != null -> library.drop(20).take(albums.first { it.id == album }.assetCount)
-        else -> library
+        else -> library.filter { it.takenBefore(request.takenBefore) }
       }
     val page = request.page ?: 1
     val from = (page - 1) * request.size
     val items = all.drop(from).take(request.size).map { it.current() }
     val next = (page + 1).takeIf { from + request.size < all.size }
     return SearchMetadataResponse(SearchAssetResponse(items, next?.toString()))
+  }
+
+  private fun AssetDto.takenBefore(limit: String?): Boolean {
+    val taken = LocalDateTime.parse(localDateTime.removeSuffix("Z")).atZone(ZoneId.systemDefault())
+    return limit == null || taken.toInstant() < Instant.parse(limit)
   }
 
   private fun AssetDto.current() = copy(isFavorite = id in favorites)

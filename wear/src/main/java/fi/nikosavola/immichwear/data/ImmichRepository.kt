@@ -11,6 +11,7 @@ import fi.nikosavola.immichwear.data.api.dto.UpdateAssetRequest
 import fi.nikosavola.immichwear.data.api.dto.UserDto
 import java.io.IOException
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -111,19 +112,24 @@ class ImmichRepository(
 
   /**
    * Fetches one page of the recent-photos timeline, newest first. [page] is the opaque page number
-   * from a previous [TimelinePage.nextPage]; null fetches the first page.
+   * from a previous [TimelinePage.nextPage]; null fetches the first page. With [until] the list
+   * starts at the last photo of that day.
    *
-   * The first page is cached to disk on success and served back (with
+   * The first page of the whole timeline is cached to disk on success and served back (with
    * [ImmichResult.Success.fromCache] set) if the live fetch fails while offline - see
    * [cachedFirstPage].
    */
-  suspend fun timeline(page: Int? = null): ImmichResult<TimelinePage> =
-    cachedFirstPage(CachedList.TIMELINE, page) { search(page) }
+  suspend fun timeline(page: Int? = null, until: LocalDate? = null): ImmichResult<TimelinePage> {
+    if (until == null) return cachedFirstPage(CachedList.TIMELINE, page) { search(page) }
+    val endOfDay = until.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant()
+    return search(page, takenBefore = "$endOfDay")
+  }
 
   private suspend fun search(
     page: Int?,
     albumIds: List<String>? = null,
     isFavorite: Boolean? = null,
+    takenBefore: String? = null,
   ): ImmichResult<TimelinePage> = configured {
     val request =
       MetadataSearchRequest(
@@ -131,6 +137,7 @@ class ImmichRepository(
         albumIds = albumIds,
         page = page,
         isFavorite = isFavorite,
+        takenBefore = takenBefore,
       )
     val found = api.searchMetadata(request).assets
     TimelinePage(items = found.items, nextPage = found.nextPage?.toIntOrNull())

@@ -30,7 +30,6 @@ import fi.nikosavola.immichwear.ui.home.HomeViewModel
 import fi.nikosavola.immichwear.ui.settings.SettingsScreen
 import fi.nikosavola.immichwear.ui.settings.SettingsViewModel
 import fi.nikosavola.immichwear.ui.timeline.PagedAssetsViewModel
-import fi.nikosavola.immichwear.ui.timeline.TimelineScreen
 import fi.nikosavola.immichwear.ui.timeline.TimelineUiState
 
 private const val SOURCE_ARG = "source"
@@ -65,9 +64,7 @@ fun ImmichNavHost(
       SwipeDismissableNavHost(navController = navController, startDestination = startDestination) {
         composable(ImmichRoutes.HOME) { HomeDestination(appContainer, navController, shownPhotos) }
         composable(ImmichRoutes.SETTINGS) { SettingsDestination(appContainer, navController) }
-        composable(ImmichRoutes.TIMELINE) {
-          TimelineDestination(appContainer, navController, shownPhotos)
-        }
+        timelineDestinations(appContainer, navController, shownPhotos)
         composable(ImmichRoutes.FAVORITES) {
           FavoritesDestination(appContainer, navController, shownPhotos)
         }
@@ -101,14 +98,14 @@ fun ImmichNavHost(
   }
 }
 
-private class ShownPhotos {
+internal class ShownPhotos {
   var list: TimelineUiState.Loaded? = null
 }
 
 private val HomeViewModel.connected: HomeUiState.Connected?
   get() = uiState.value as? HomeUiState.Connected
 
-private val PagedAssetsViewModel.loaded: TimelineUiState.Loaded?
+internal val PagedAssetsViewModel.loaded: TimelineUiState.Loaded?
   get() = uiState.value as? TimelineUiState.Loaded
 
 @Composable
@@ -163,23 +160,6 @@ private fun SettingsDestination(appContainer: AppContainer, navController: NavHo
         }
       }
     },
-  )
-}
-
-@Composable
-private fun TimelineDestination(
-  appContainer: AppContainer,
-  navController: NavHostController,
-  shownPhotos: ShownPhotos,
-) {
-  val viewModel = viewModel { PagedAssetsViewModel(appContainer.repository::timeline) }
-  TimelineScreen(
-    viewModel = viewModel,
-    onAssetClick = { assetId ->
-      shownPhotos.list = viewModel.loaded
-      navController.navigate(ImmichRoutes.assetDetailFromTimeline(assetId))
-    },
-    onNavigateToSettings = { navController.navigate(ImmichRoutes.SETTINGS) },
   )
 }
 
@@ -242,7 +222,9 @@ private fun fetchPageFor(
     albumId != null -> { page ->
       repository.albumAssets(albumId, page)
     }
-    else -> repository::timeline
+    else -> { page ->
+      repository.timeline(page, ImmichRoutes.untilFromSource(source))
+    }
   }
 }
 

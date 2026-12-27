@@ -5,8 +5,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,21 +25,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.CompactButton
+import androidx.wear.compose.material3.CompactButtonDefaults
+import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
+import fi.nikosavola.immichwear.R
 import fi.nikosavola.immichwear.ui.ListScaffold
 import fi.nikosavola.immichwear.ui.detail.formatTakenOn
 import kotlinx.coroutines.delay
 
 private const val TITLE_LINES = 3
-private const val HEADER_ITEMS = 1
 
 // A name that just fits in one line would otherwise reach the round edge.
 private val TITLE_SIDE_PADDING = 8.dp
@@ -45,7 +54,10 @@ private const val DATE_LINGER_MILLIS = 800L
 private const val DATE_BACKGROUND_ALPHA = 0.7f
 private val DATE_TOP = 8.dp
 
-/** A titled grid of photos that loads more while it scrolls, and tells how far back it is. */
+/**
+ * A titled grid of photos that loads more while it scrolls, and tells how far back it is. With
+ * [onPickDay] it offers to jump to another day.
+ */
 @Composable
 fun AssetGridScreen(
   title: String,
@@ -55,10 +67,12 @@ fun AssetGridScreen(
   onLoadMore: () -> Unit,
   onRetry: () -> Unit,
   onGoToSettings: () -> Unit,
+  onPickDay: (() -> Unit)? = null,
 ) {
   // A list keeps its place when rows arrive, which would leave a tall title under the clock.
   val listState = key(uiState is TimelineUiState.Loaded) { rememberTransformingLazyColumnState() }
   LoadMoreNearEnd(listState, uiState, onLoadMore)
+  val offersDays = onPickDay != null && uiState !is TimelineUiState.Error
 
   ListScaffold(listState) { contentPadding ->
     TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
@@ -72,6 +86,7 @@ fun AssetGridScreen(
           )
         }
       }
+      if (onPickDay != null && offersDays) item { PickDayButton(onPickDay) }
       assetGridItems(
         uiState = uiState,
         emptyMessageRes = emptyMessageRes,
@@ -81,7 +96,29 @@ fun AssetGridScreen(
         onGoToSettings = onGoToSettings,
       )
     }
-    if (uiState is TimelineUiState.Loaded) DateWhileScrolling(listState, uiState)
+    if (uiState is TimelineUiState.Loaded) {
+      val rowsAbove = listOf(true, offersDays, uiState.isFromCache).count { it }
+      DateWhileScrolling(listState, uiState, rowsAbove)
+    }
+  }
+}
+
+@Composable
+private fun PickDayButton(onClick: () -> Unit) {
+  Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    CompactButton(
+      onClick = onClick,
+      colors = ButtonDefaults.filledTonalButtonColors(),
+      icon = {
+        Icon(
+          painterResource(R.drawable.ic_calendar),
+          contentDescription = null,
+          modifier = Modifier.size(CompactButtonDefaults.ExtraSmallIconSize),
+        )
+      },
+    ) {
+      Text(stringResource(R.string.timeline_go_to_date))
+    }
   }
 }
 
@@ -114,6 +151,7 @@ private fun LoadMoreNearEnd(
 private fun BoxScope.DateWhileScrolling(
   listState: TransformingLazyColumnState,
   uiState: TimelineUiState.Loaded,
+  rowsAbove: Int,
 ) {
   var isShown by remember { mutableStateOf(false) }
   LaunchedEffect(listState.isScrollInProgress) {
@@ -124,7 +162,6 @@ private fun BoxScope.DateWhileScrolling(
       isShown = false
     }
   }
-  val rowsAbove = if (uiState.isFromCache) HEADER_ITEMS + 1 else HEADER_ITEMS
   val middle by
     remember(listState, uiState.items, rowsAbove) {
       derivedStateOf {

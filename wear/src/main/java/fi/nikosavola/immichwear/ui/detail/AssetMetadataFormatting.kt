@@ -6,9 +6,11 @@ import fi.nikosavola.immichwear.data.api.dto.AssetDto
 import fi.nikosavola.immichwear.data.api.dto.ExifInfoDto
 import fi.nikosavola.immichwear.ui.breakable
 import fi.nikosavola.immichwear.ui.unbreakable
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.Year
 import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME
 import java.time.format.DateTimeParseException
 import java.util.Formatter
 
@@ -74,6 +76,10 @@ fun formatTakenAt(context: Context, localDateTime: String): String {
 /** Like [formatTakenAt], without the time. */
 fun formatTakenOn(context: Context, localDateTime: String): String =
   format(context, localDateTime, flags = 0)
+
+/** Writes a day like [formatTakenOn]. */
+fun formatDay(context: Context, day: LocalDate): String =
+  formatTakenOn(context, day.atStartOfDay().format(ISO_LOCAL_DATE_TIME))
 
 private const val YEAR_DIGITS = 4
 

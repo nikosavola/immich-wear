@@ -143,6 +143,37 @@ class WatchTasksTest(private val screen: String, private val font: Float) {
   }
 
   @Test
+  fun `find the photos of a day last year`() {
+    openApp()
+    journey.tap(Regex("All photos"))
+    settle()
+    journey.tap(Regex("Go to date"))
+    settle()
+    pickOneYearBack()
+    val dayAfter = LocalDate.now().minusYears(1).plusDays(1)
+    val newest = server.library.first { it.localDateTime < "$dayAfter" }
+    journey.tap(nameOf(newest))
+    val next = server.library[server.library.indexOf(newest) + 1]
+    nextPhoto(next)
+    journey.finish("day-last-year")
+    journey.back()
+    settle()
+    assertTrue(journey.isShown(nameOf(next)))
+    journey.back()
+    settle()
+    assertTrue(journey.isShown(nameOf(server.library.first())))
+  }
+
+  // The picker starts on the year, at today or at the day of the list.
+  private fun pickOneYearBack() {
+    journey.swipe("swipe down", from = Offset(0.5f, 0.4f), to = Offset(0.5f, 0.55f))
+    journey.tap(Regex("Next"))
+    journey.tap(Regex("Next"))
+    journey.tap(Regex("Confirm"))
+    settle()
+  }
+
+  @Test
   fun `favorite the latest photo`() {
     openApp()
     journey.tap(Regex("Latest photo"))
@@ -384,6 +415,17 @@ class WatchTasksTest(private val screen: String, private val font: Float) {
       sweep.walk(list.filter(Char::isLetter), maxSwipes = 2)
       journey.back()
     }
+    journey.tap(Regex("All photos"))
+    settle()
+    // Not the picker, which lets the columns next to the current one run off the screen.
+    journey.tap(Regex("Go to date"))
+    pickOneYearBack()
+    sweep.walk("day", maxSwipes = 0)
+    // The oldest photos are younger than two years.
+    journey.tap(Regex("Go to date"))
+    pickOneYearBack()
+    sweep.walk("empty-day", maxSwipes = 0)
+    repeat(3) { journey.back() }
     journey.tap(Regex("Latest photo"))
     settle()
     sweep.walk("photo", maxSwipes = 0)

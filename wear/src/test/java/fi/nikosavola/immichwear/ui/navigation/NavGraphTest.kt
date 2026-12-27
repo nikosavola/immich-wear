@@ -25,6 +25,8 @@ import fi.nikosavola.immichwear.ui.dateOf
 import fi.nikosavola.immichwear.ui.nameOf
 import fi.nikosavola.immichwear.waitForContentDescription
 import fi.nikosavola.immichwear.waitForText
+import java.time.LocalDate
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -99,6 +101,39 @@ class NavGraphTest {
 
     composeRule.waitForContentDescription(nameOf("a1"))
     composeRule.onNodeWithContentDescription(nameOf("a2")).assertDoesNotExist()
+  }
+
+  // As after the process was recreated, when the list that was open is gone.
+  @Test
+  fun `the viewer pages through the photos until the day that was picked`() {
+    val searches = CopyOnWriteArrayList<String>()
+    immich.server.dispatcher =
+      object : Dispatcher() {
+        override fun dispatch(request: RecordedRequest): MockResponse =
+          if (request.path == "/api/search/metadata") {
+            searches += request.body.readUtf8()
+            val items = listOf("a2", "a1").joinToString(transform = ::photoJson)
+            MockResponse().setBody("""{"assets": {"items": [$items], "nextPage": null}}""")
+          } else {
+            MockResponse().setResponseCode(404)
+          }
+      }
+    val container = appContainer()
+    runBlocking { container.settingsStore.save(immich.url, API_KEY) }
+    lateinit var navController: NavHostController
+    composeRule.setContent {
+      navController = rememberSwipeDismissableNavController()
+      ImmichNavHost(container, navController)
+    }
+    composeRule.runOnIdle {
+      searches.clear()
+      navController.navigate(
+        ImmichRoutes.assetDetailFromTimeline("a2", until = LocalDate.of(2024, 6, 3)),
+      )
+    }
+
+    composeRule.waitForContentDescription(nameOf("a2"))
+    composeRule.waitUntil { searches.any { """"takenBefore":"2024-06-0""" in it } }
   }
 
   @Test
