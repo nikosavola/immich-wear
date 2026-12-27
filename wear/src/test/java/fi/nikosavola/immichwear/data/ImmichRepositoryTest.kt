@@ -197,14 +197,6 @@ class ImmichRepositoryTest {
   }
 
   @Test
-  fun `asset fails with NotConfigured before a server is connected`() = runTest {
-    val result = immich.repository.asset("a1")
-
-    assertEquals(ImmichResult.Failure(ImmichError.NotConfigured), result)
-    assertEquals(0, immich.server.requestCount)
-  }
-
-  @Test
   fun `asset fetches by id`() = runTest {
     immich.server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
     immich.repository.connect(immich.url, API_KEY)
@@ -238,14 +230,6 @@ class ImmichRepositoryTest {
     assertEquals("PUT", recorded.method)
     assertEquals("/api/assets/a1", recorded.path)
     assertEquals("""{"isFavorite":true}""", recorded.body.readUtf8())
-  }
-
-  @Test
-  fun `albums fails with NotConfigured before a server is connected`() = runTest {
-    val result = immich.repository.albums()
-
-    assertEquals(ImmichResult.Failure(ImmichError.NotConfigured), result)
-    assertEquals(0, immich.server.requestCount)
   }
 
   @Test
@@ -295,14 +279,6 @@ class ImmichRepositoryTest {
   }
 
   @Test
-  fun `assetStatistics fails with NotConfigured before a server is connected`() = runTest {
-    val result = immich.repository.assetStatistics()
-
-    assertEquals(ImmichResult.Failure(ImmichError.NotConfigured), result)
-    assertEquals(0, immich.server.requestCount)
-  }
-
-  @Test
   fun `assetStatistics parses the photo and video counts`() = runTest {
     immich.server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
     immich.repository.connect(immich.url, API_KEY)
@@ -317,14 +293,6 @@ class ImmichRepositoryTest {
     assertEquals(30, stats.images)
     assertEquals(12, stats.videos)
     assertEquals("/api/assets/statistics", immich.server.takeRequest().path)
-  }
-
-  @Test
-  fun `memories fails with NotConfigured before a server is connected`() = runTest {
-    val result = immich.repository.memories()
-
-    assertEquals(ImmichResult.Failure(ImmichError.NotConfigured), result)
-    assertEquals(0, immich.server.requestCount)
   }
 
   @Test

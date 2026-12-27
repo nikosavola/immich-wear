@@ -228,7 +228,7 @@ class AssetDetailScreenTest {
     // Zoomed in: a single-finger swipe up should pan the photo, not advance to the next one.
     composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { doubleClick() }
     composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { swipeUp() }
-    composeRule.waitForContentDescription(nameOf("a1"))
+    assertStaysOn("a1", besides = "a2")
 
     // Double-tapping again zooms back to 1x, so the same swipe now advances to the next photo.
     composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { doubleClick() }
@@ -262,7 +262,13 @@ class AssetDetailScreenTest {
     // Now zoomed in: a single-finger swipe up should pan the photo, not advance to the next one.
     composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { swipeUp() }
 
-    composeRule.waitForContentDescription(nameOf("a1"))
+    assertStaysOn("a1", besides = "a2")
+  }
+
+  private fun assertStaysOn(id: String, besides: String) {
+    composeRule.waitForIdle()
+    composeRule.onNodeWithContentDescription(nameOf(id)).assertExists()
+    composeRule.onNodeWithContentDescription(nameOf(besides)).assertDoesNotExist()
   }
 
   private fun showPhotos(vararg ids: String): AssetDetailViewModel {
