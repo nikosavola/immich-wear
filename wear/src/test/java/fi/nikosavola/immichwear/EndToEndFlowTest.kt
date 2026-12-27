@@ -1,7 +1,5 @@
 package fi.nikosavola.immichwear
 
-import android.content.Context
-import androidx.annotation.StringRes
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -10,14 +8,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import androidx.test.core.app.ApplicationProvider
 import fi.nikosavola.immichwear.ui.MainActivity
 import fi.nikosavola.immichwear.ui.nameOf
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
-import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -26,9 +22,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-private const val API_KEY = "test-api-key"
 private const val EMAIL = "e2e@example.invalid"
-private const val WAIT_TIMEOUT_MS = 10_000L
+private const val STEP_TIMEOUT_MS = 10_000L
 private const val POLL_INTERVAL_MS = 50L
 
 /**
@@ -47,15 +42,14 @@ private const val POLL_INTERVAL_MS = 50L
 class EndToEndFlowTest {
   @get:Rule val composeRule = createAndroidComposeRule<MainActivity>()
 
-  private lateinit var server: MockWebServer
+  @get:Rule internal val immich = FakeImmich()
 
   @Before
   fun setUp() {
-    server = MockWebServer()
     // Routes by path because requests race for arrival order: HomeViewModel fetches its hero photo
     // as soon as Settings is connected, alongside Timeline's fetch and AssetDetailViewModel's
     // sibling lookup and EXIF enrichment.
-    server.dispatcher =
+    immich.server.dispatcher =
       object : Dispatcher() {
         override fun dispatch(request: RecordedRequest): MockResponse =
           when {
@@ -79,16 +73,7 @@ class EndToEndFlowTest {
             else -> MockResponse().setResponseCode(404)
           }
       }
-    server.start()
   }
-
-  @After
-  fun tearDown() {
-    server.shutdown()
-  }
-
-  private fun string(@StringRes resId: Int, vararg formatArgs: Any): String =
-    ApplicationProvider.getApplicationContext<Context>().getString(resId, *formatArgs)
 
   // A hand-rolled poll instead of the built-in composeRule.waitUntil: the network call behind each
   // step here completes on a real OkHttp thread and resumes the ViewModel's coroutine on a real
@@ -96,7 +81,7 @@ class EndToEndFlowTest {
   // looper when the test host is a real launched Activity (as opposed to bare setContent).
   // Interleaving a real sleep with an explicit waitForIdle() does.
   private fun waitUntilTrue(description: String, condition: () -> Boolean) {
-    val deadline = System.currentTimeMillis() + WAIT_TIMEOUT_MS
+    val deadline = System.currentTimeMillis() + STEP_TIMEOUT_MS
     while (System.currentTimeMillis() < deadline) {
       composeRule.waitForIdle()
       if (condition()) return
@@ -131,7 +116,7 @@ class EndToEndFlowTest {
     composeRule.onNodeWithText(string(R.string.settings_connect_button)).performClick()
     waitForText(string(R.string.settings_server_url_label))
     val fields = composeRule.onAllNodes(hasSetTextAction())
-    fields[0].performTextInput(server.url("/").toString())
+    fields[0].performTextInput(immich.url)
     fields[1].performTextInput(API_KEY)
     composeRule.onNodeWithText(string(R.string.settings_connect_button)).performClick()
 

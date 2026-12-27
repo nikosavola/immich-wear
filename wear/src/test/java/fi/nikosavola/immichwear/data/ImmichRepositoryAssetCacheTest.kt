@@ -1,7 +1,7 @@
 package fi.nikosavola.immichwear.data
 
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import fi.nikosavola.immichwear.data.api.createImmichClients
+import fi.nikosavola.immichwear.API_KEY
+import fi.nikosavola.immichwear.FakeImmich
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -16,68 +16,33 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-private const val API_KEY = "test-api-key"
 private const val EMAIL = "user@example.com"
 
-// Long enough for a request to the local server.
+// Long enough for a request to the local immich.server.
 private const val FETCH_MS = 300L
 
 /**
  * [ImmichRepository]'s offline-cache behavior specifically - see [ImmichRepositoryTest] for
- * everything else, which uses the default [NoOpAssetCache] and is unaffected by this.
+ * everything else.
  */
 @RunWith(RobolectricTestRunner::class)
 class ImmichRepositoryAssetCacheTest {
-  @get:Rule val tempFolder = TemporaryFolder()
-
-  private lateinit var server: MockWebServer
-  private lateinit var settingsStore: SettingsStore
-  private lateinit var assetCache: AssetCache
-  private lateinit var repository: ImmichRepository
-
-  @Before
-  fun setUp() {
-    server = MockWebServer()
-    server.start()
-    settingsStore =
-      SettingsStore(
-        PreferenceDataStoreFactory.create(
-          produceFile = { tempFolder.newFile("settings.preferences_pb") },
-        ),
-        FakeApiKeyCipher(),
-      )
-    assetCache = FileAssetCache(tempFolder.newFolder())
-    val clients =
-      createImmichClients(
-        apiKey = settingsStore.apiKeySupplier,
-        serverBaseUrl = settingsStore.serverUrlSupplier,
-      )
-    repository = ImmichRepository(clients.api, settingsStore, assetCache)
-  }
-
-  @After
-  fun tearDown() {
-    server.shutdown()
-  }
+  @get:Rule internal val immich = FakeImmich()
 
   private suspend fun connect() {
-    server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
-    repository.connect(server.url("/").toString(), API_KEY)
-    server.takeRequest()
+    immich.server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
+    immich.repository.connect(immich.url, API_KEY)
+    immich.server.takeRequest()
   }
 
   private fun assetsPage(vararg ids: String): MockResponse {
@@ -92,9 +57,9 @@ class ImmichRepositoryAssetCacheTest {
   @Test
   fun `a successful timeline fetch is not marked as from cache`() = runTest {
     connect()
-    server.enqueue(assetsPage("a1"))
+    immich.server.enqueue(assetsPage("a1"))
 
-    val result = repository.timeline() as ImmichResult.Success
+    val result = immich.repository.timeline() as ImmichResult.Success
 
     assertFalse(result.fromCache)
   }
@@ -102,11 +67,12 @@ class ImmichRepositoryAssetCacheTest {
   @Test
   fun `timeline falls back to the cache when offline`() = runTest {
     connect()
-    server.enqueue(assetsPage("a1", "a2"))
-    repository.timeline() // populates the cache
-    server.shutdown() // every further request now fails at the transport layer, like being offline
+    immich.server.enqueue(assetsPage("a1", "a2"))
+    immich.repository.timeline() // populates the cache
+    immich.server
+      .shutdown() // every further request now fails at the transport layer, like being offline
 
-    val result = repository.timeline()
+    val result = immich.repository.timeline()
 
     assertTrue(result is ImmichResult.Success)
     val page = (result as ImmichResult.Success).value
@@ -118,13 +84,13 @@ class ImmichRepositoryAssetCacheTest {
   @Test
   fun `favorites falls back to its own cache, not timeline's`() = runTest {
     connect()
-    server.enqueue(assetsPage("timeline-1"))
-    repository.timeline()
-    server.enqueue(assetsPage("fav-1"))
-    repository.favorites()
-    server.shutdown()
+    immich.server.enqueue(assetsPage("timeline-1"))
+    immich.repository.timeline()
+    immich.server.enqueue(assetsPage("fav-1"))
+    immich.repository.favorites()
+    immich.server.shutdown()
 
-    val result = repository.favorites()
+    val result = immich.repository.favorites()
 
     val page = (result as ImmichResult.Success).value
     assertEquals(listOf("fav-1"), page.items.map { it.id })
@@ -133,9 +99,9 @@ class ImmichRepositoryAssetCacheTest {
   @Test
   fun `timeline without a prior successful fetch has nothing to fall back to`() = runTest {
     connect()
-    server.shutdown()
+    immich.server.shutdown()
 
-    val result = repository.timeline()
+    val result = immich.repository.timeline()
 
     assertEquals(ImmichResult.Failure(ImmichError.Offline), result)
   }
@@ -143,11 +109,11 @@ class ImmichRepositoryAssetCacheTest {
   @Test
   fun `a load-more page failure does not fall back to the cached first page`() = runTest {
     connect()
-    server.enqueue(MockResponse().setBody("""{"assets": {"items": [], "nextPage": "2"}}"""))
-    repository.timeline() // page 1
-    server.shutdown()
+    immich.server.enqueue(MockResponse().setBody("""{"assets": {"items": [], "nextPage": "2"}}"""))
+    immich.repository.timeline() // page 1
+    immich.server.shutdown()
 
-    val result = repository.timeline(page = 2)
+    val result = immich.repository.timeline(page = 2)
 
     assertEquals(ImmichResult.Failure(ImmichError.Offline), result)
   }
@@ -156,11 +122,13 @@ class ImmichRepositoryAssetCacheTest {
   fun `an empty first page is not cached, so an account with nothing to show still reports offline`() =
     runTest {
       connect()
-      server.enqueue(MockResponse().setBody("""{"assets": {"items": [], "nextPage": null}}"""))
-      repository.favorites() // e.g. an account with zero favorites
-      server.shutdown()
+      immich.server.enqueue(
+        MockResponse().setBody("""{"assets": {"items": [], "nextPage": null}}"""),
+      )
+      immich.repository.favorites() // e.g. an account with zero favorites
+      immich.server.shutdown()
 
-      val result = repository.favorites()
+      val result = immich.repository.favorites()
 
       // Not a "successful" empty list: that would hide both the offline indicator and the retry
       // button a real failure gets, behind what looks like a normal empty state.
@@ -170,14 +138,14 @@ class ImmichRepositoryAssetCacheTest {
   @Test
   fun `a live empty fetch invalidates a previously cached non-empty page`() = runTest {
     connect()
-    server.enqueue(assetsPage("fav-1")) // e.g. one favorite, cached
-    repository.favorites()
+    immich.server.enqueue(assetsPage("fav-1")) // e.g. one favorite, cached
+    immich.repository.favorites()
     // The user then un-favorites it - the server now authoritatively reports zero favorites.
-    server.enqueue(MockResponse().setBody("""{"assets": {"items": [], "nextPage": null}}"""))
-    repository.favorites()
-    server.shutdown()
+    immich.server.enqueue(MockResponse().setBody("""{"assets": {"items": [], "nextPage": null}}"""))
+    immich.repository.favorites()
+    immich.server.shutdown()
 
-    val result = repository.favorites()
+    val result = immich.repository.favorites()
 
     // Must not resurrect "fav-1" from the stale cache: the live empty answer already invalidated
     // it, so this is a real (if unlikely, immediately-offline) failure, not a fallback.
@@ -187,11 +155,11 @@ class ImmichRepositoryAssetCacheTest {
   @Test
   fun `a 5xx response also falls back to the cache, like being offline`() = runTest {
     connect()
-    server.enqueue(assetsPage("a1"))
-    repository.timeline()
-    server.enqueue(MockResponse().setResponseCode(503))
+    immich.server.enqueue(assetsPage("a1"))
+    immich.repository.timeline()
+    immich.server.enqueue(MockResponse().setResponseCode(503))
 
-    val result = repository.timeline()
+    val result = immich.repository.timeline()
 
     assertTrue(result is ImmichResult.Success)
     assertTrue((result as ImmichResult.Success).fromCache)
@@ -200,18 +168,18 @@ class ImmichRepositoryAssetCacheTest {
   @Test
   fun `a 4xx response does not fall back to the cache`() = runTest {
     connect()
-    server.enqueue(assetsPage("a1"))
-    repository.timeline()
-    server.enqueue(MockResponse().setResponseCode(404))
+    immich.server.enqueue(assetsPage("a1"))
+    immich.repository.timeline()
+    immich.server.enqueue(MockResponse().setResponseCode(404))
 
-    val result = repository.timeline()
+    val result = immich.repository.timeline()
 
     assertEquals(ImmichResult.Failure(ImmichError.Http(404)), result)
   }
 
   @Test
   fun `photos of the last account can't be saved while another one signs in`() = runBlocking {
-    server.dispatcher =
+    immich.server.dispatcher =
       object : Dispatcher() {
         override fun dispatch(request: RecordedRequest): MockResponse =
           if (request.path == "/api/users/me") {
@@ -220,42 +188,40 @@ class ImmichRepositoryAssetCacheTest {
             assetsPage("of-${request.getHeader("x-api-key")}")
           }
       }
-    val url = server.url("/").toString()
+    val url = immich.url
+    lateinit var repository: ImmichRepository
     var fetchWhileClearing: Job? = null
     val cacheWithAScreenOpen =
-      object : AssetCache by assetCache {
+      object : AssetCache by immich.assetCache {
         override suspend fun clear() {
-          assetCache.clear()
+          immich.assetCache.clear()
           fetchWhileClearing = launch(Dispatchers.IO) { repository.timeline() }
           delay(FETCH_MS)
         }
       }
-    val clients = createImmichClients(settingsStore.apiKeySupplier, settingsStore.serverUrlSupplier)
-    repository = ImmichRepository(clients.api, settingsStore, cacheWithAScreenOpen)
-    settingsStore.save(url, "old")
+    repository = immich.repositoryWith(cacheWithAScreenOpen)
+    immich.settingsStore.save(url, "old")
 
     repository.connect(url, "new")
     fetchWhileClearing?.join()
 
-    assertEquals(listOf("of-new"), assetCache.load("timeline")?.map { it.id })
+    assertEquals(listOf("of-new"), immich.assetCache.load("timeline")?.map { it.id })
   }
 
   @Test
   fun `a screen that is open during the sign-in doesn't see the last account's photos`() =
     runBlocking {
       val slowToClear =
-        object : AssetCache by assetCache {
+        object : AssetCache by immich.assetCache {
           override suspend fun clear() {
             delay(FETCH_MS)
-            assetCache.clear()
+            immich.assetCache.clear()
           }
         }
-      val clients =
-        createImmichClients(settingsStore.apiKeySupplier, settingsStore.serverUrlSupplier)
-      repository = ImmichRepository(clients.api, settingsStore, slowToClear)
-      val url = server.url("/").toString()
-      settingsStore.save(url, "old")
-      server.enqueue(
+      val repository = immich.repositoryWith(slowToClear)
+      val url = immich.url
+      immich.settingsStore.save(url, "old")
+      immich.server.enqueue(
         MockResponse()
           .setBody(
             """[{"data": {"year": 2020}, "assets": [{"id": "a1", "type": "IMAGE",""" +
@@ -264,11 +230,11 @@ class ImmichRepositoryAssetCacheTest {
       )
       repository.memories()
       assertTrue(repository.expectsMemories())
-      server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
+      immich.server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
 
       // Home asks as soon as the settings change.
       val expectsMemories = async {
-        val _ = settingsStore.settings.first { it.apiKey == "new" }
+        val _ = immich.settingsStore.settings.first { it.apiKey == "new" }
         repository.expectsMemories()
       }
       repository.connect(url, "new")
@@ -281,7 +247,7 @@ class ImmichRepositoryAssetCacheTest {
     connect()
     val hold = CountDownLatch(1)
     val arrived = CountDownLatch(1)
-    server.dispatcher =
+    immich.server.dispatcher =
       object : Dispatcher() {
         override fun dispatch(request: RecordedRequest): MockResponse {
           arrived.countDown()
@@ -289,107 +255,100 @@ class ImmichRepositoryAssetCacheTest {
           return assetsPage("a1")
         }
       }
-    val fetch = launch(Dispatchers.IO) { repository.timeline() }
+    val fetch = launch(Dispatchers.IO) { immich.repository.timeline() }
     withContext(Dispatchers.IO) { arrived.await() }
 
-    repository.signOut()
+    immich.repository.signOut()
     hold.countDown()
     fetch.join()
 
-    assertNull(assetCache.load("timeline"))
+    assertNull(immich.assetCache.load("timeline"))
   }
 
   @Test
   fun `signing out finishes when the screen is left halfway`() = runBlocking {
     connect()
-    server.enqueue(assetsPage("a1"))
-    repository.timeline()
+    immich.server.enqueue(assetsPage("a1"))
+    immich.repository.timeline()
     val isClearing = CompletableDeferred<Unit>()
     val slowToClear =
-      object : AssetCache by assetCache {
+      object : AssetCache by immich.assetCache {
         override suspend fun clear() {
           isClearing.complete(Unit)
           delay(FETCH_MS)
-          assetCache.clear()
+          immich.assetCache.clear()
         }
       }
     var isAccountGone = false
-    val clients = createImmichClients(settingsStore.apiKeySupplier, settingsStore.serverUrlSupplier)
-    repository =
-      ImmichRepository(
-        clients.api,
-        settingsStore,
-        slowToClear,
-        onAccountGone = { isAccountGone = true },
-      )
+    val repository = immich.repositoryWith(slowToClear, onAccountGone = { isAccountGone = true })
 
     val signOut = launch { repository.signOut() }
     isClearing.await()
     signOut.cancelAndJoin()
 
-    assertNull(assetCache.load("timeline"))
+    assertNull(immich.assetCache.load("timeline"))
     assertTrue(isAccountGone)
   }
 
   @Test
   fun `signOut clears the cache`() = runTest {
     connect()
-    server.enqueue(assetsPage("a1"))
-    repository.timeline()
+    immich.server.enqueue(assetsPage("a1"))
+    immich.repository.timeline()
 
-    repository.signOut()
+    immich.repository.signOut()
 
-    assertNull(assetCache.load("timeline"))
+    assertNull(immich.assetCache.load("timeline"))
   }
 
   @Test
   fun `connecting to a server clears any cache left over from a previous account`() = runTest {
     connect()
-    server.enqueue(assetsPage("a1"))
-    repository.timeline()
-    assertEquals(listOf("a1"), assetCache.load("timeline")?.map { it.id })
+    immich.server.enqueue(assetsPage("a1"))
+    immich.repository.timeline()
+    assertEquals(listOf("a1"), immich.assetCache.load("timeline")?.map { it.id })
 
     connect() // simulates signing into a different (or the same) server again
 
-    assertNull(assetCache.load("timeline"))
+    assertNull(immich.assetCache.load("timeline"))
   }
 
   @Test
   fun `latestAsset requests a single item and leaves the cached first page alone`() = runTest {
     connect()
-    server.enqueue(assetsPage("a1", "a2", "a3"))
-    repository.timeline() // populates the cache with a full page
-    server.takeRequest()
-    server.enqueue(assetsPage("n1"))
+    immich.server.enqueue(assetsPage("a1", "a2", "a3"))
+    immich.repository.timeline() // populates the cache with a full page
+    immich.server.takeRequest()
+    immich.server.enqueue(assetsPage("n1"))
 
-    val result = repository.latestAsset()
+    val result = immich.repository.latestAsset()
 
     assertEquals("n1", (result as ImmichResult.Success).value?.id)
-    assertTrue(server.takeRequest().body.readUtf8().contains(""""size":1"""))
-    assertEquals(listOf("a1", "a2", "a3"), assetCache.load("timeline")?.map { it.id })
+    assertTrue(immich.server.takeRequest().body.readUtf8().contains(""""size":1"""))
+    assertEquals(listOf("a1", "a2", "a3"), immich.assetCache.load("timeline")?.map { it.id })
   }
 
   @Test
   fun `latestAsset on an empty library is null and does not invalidate the cache`() = runTest {
     connect()
-    server.enqueue(assetsPage("a1", "a2"))
-    repository.timeline()
-    server.enqueue(assetsPage())
+    immich.server.enqueue(assetsPage("a1", "a2"))
+    immich.repository.timeline()
+    immich.server.enqueue(assetsPage())
 
-    val result = repository.latestAsset()
+    val result = immich.repository.latestAsset()
 
     assertNull((result as ImmichResult.Success).value)
-    assertEquals(listOf("a1", "a2"), assetCache.load("timeline")?.map { it.id })
+    assertEquals(listOf("a1", "a2"), immich.assetCache.load("timeline")?.map { it.id })
   }
 
   @Test
   fun `latestAsset falls back to the head of the cached first page when offline`() = runTest {
     connect()
-    server.enqueue(assetsPage("a1", "a2"))
-    repository.timeline()
-    server.shutdown()
+    immich.server.enqueue(assetsPage("a1", "a2"))
+    immich.repository.timeline()
+    immich.server.shutdown()
 
-    val result = repository.latestAsset()
+    val result = immich.repository.latestAsset()
 
     assertEquals("a1", (result as ImmichResult.Success).value?.id)
     assertTrue(result.fromCache)
@@ -398,8 +357,8 @@ class ImmichRepositoryAssetCacheTest {
   @Test
   fun `latestAsset with nothing cached reports offline`() = runTest {
     connect()
-    server.shutdown()
+    immich.server.shutdown()
 
-    assertEquals(ImmichResult.Failure(ImmichError.Offline), repository.latestAsset())
+    assertEquals(ImmichResult.Failure(ImmichError.Offline), immich.repository.latestAsset())
   }
 }

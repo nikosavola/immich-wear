@@ -1,27 +1,28 @@
 package fi.nikosavola.immichwear.tile
 
 import android.graphics.Bitmap
-import androidx.annotation.StringRes
 import androidx.test.core.app.ApplicationProvider
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.LayoutElementBuilders
 import androidx.wear.tiles.TileBuilders
 import coil3.asImage
 import coil3.memory.MemoryCache
+import fi.nikosavola.immichwear.API_KEY
+import fi.nikosavola.immichwear.FakeImmich
 import fi.nikosavola.immichwear.R
 import fi.nikosavola.immichwear.TestImmichApp
+import fi.nikosavola.immichwear.string
 import fi.nikosavola.immichwear.ui.detail.formatTakenAt
 import fi.nikosavola.immichwear.ui.detail.thumbnailMemoryCacheKey
 import fi.nikosavola.immichwear.ui.navigation.ImmichRoutes
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -36,21 +37,16 @@ private const val TAKEN = "2026-01-01T00:00:00Z"
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class TileContentTest {
   private val app = ApplicationProvider.getApplicationContext<TestImmichApp>()
-  private val server = MockWebServer()
 
-  @After
-  fun tearDown() {
-    server.shutdown()
-  }
+  @get:Rule internal val immich = FakeImmich()
 
   private fun connect(search: (isFavorites: Boolean) -> MockResponse) {
-    server.dispatcher =
+    immich.server.dispatcher =
       object : Dispatcher() {
         override fun dispatch(request: RecordedRequest): MockResponse =
           search("\"isFavorite\":true" in request.body.readUtf8())
       }
-    server.start()
-    runBlocking { app.appContainer.settingsStore.save(server.url("/").toString(), "test-api-key") }
+    runBlocking { app.appContainer.settingsStore.save(immich.url, API_KEY) }
   }
 
   private fun photos(vararg ids: String): MockResponse {
@@ -77,8 +73,6 @@ class TileContentTest {
     return (extras[ImmichRoutes.EXTRA_START_DESTINATION] as? ActionBuilders.AndroidStringExtra)
       ?.value
   }
-
-  private fun string(@StringRes id: Int) = app.getString(id)
 
   @Test
   fun `signed out it asks to connect and opens the settings`() {
@@ -111,7 +105,7 @@ class TileContentTest {
   @Test
   fun `a server that can't be reached with nothing saved says so`() {
     connect { photos() }
-    server.shutdown()
+    immich.server.shutdown()
 
     val tile = tile()
 

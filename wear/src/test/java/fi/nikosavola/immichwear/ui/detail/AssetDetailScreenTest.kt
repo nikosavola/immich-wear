@@ -3,13 +3,10 @@ package fi.nikosavola.immichwear.ui.detail
 import android.content.Context
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
-import androidx.annotation.StringRes
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -21,30 +18,28 @@ import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
+import fi.nikosavola.immichwear.FakeImmich
 import fi.nikosavola.immichwear.R
-import fi.nikosavola.immichwear.data.FakeApiKeyCipher
+import fi.nikosavola.immichwear.WAIT_TIMEOUT_MS
 import fi.nikosavola.immichwear.data.ImmichError
-import fi.nikosavola.immichwear.data.ImmichRepository
 import fi.nikosavola.immichwear.data.ImmichResult
-import fi.nikosavola.immichwear.data.SettingsStore
 import fi.nikosavola.immichwear.data.TimelinePage
 import fi.nikosavola.immichwear.data.api.AssetThumbnailSize
-import fi.nikosavola.immichwear.data.api.createImmichClients
 import fi.nikosavola.immichwear.data.api.dto.AssetDto
 import fi.nikosavola.immichwear.data.api.dto.AssetTypeEnum
 import fi.nikosavola.immichwear.data.api.thumbnailUrl
+import fi.nikosavola.immichwear.string
 import fi.nikosavola.immichwear.ui.dateOf
 import fi.nikosavola.immichwear.ui.nameOf
 import fi.nikosavola.immichwear.ui.timeline.TimelineUiState
+import fi.nikosavola.immichwear.waitForContentDescription
+import fi.nikosavola.immichwear.waitForText
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -52,13 +47,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
-
-private const val API_KEY = "test-api-key"
-private const val WAIT_TIMEOUT_MS = 5_000L
 
 // A fetchPage fake that returns no siblings, forcing AssetDetailViewModel to fall back to fetching
 // just the single requested asset - the scenario for tests unrelated to next/previous paging.
@@ -72,11 +63,7 @@ private val noSiblings: suspend (Int?) -> ImmichResult<TimelinePage> = {
 class AssetDetailScreenTest {
   @get:Rule val composeRule = createComposeRule()
 
-  @get:Rule val tempFolder = TemporaryFolder()
-
-  private lateinit var server: MockWebServer
-  private lateinit var settingsStore: SettingsStore
-  private lateinit var repository: ImmichRepository
+  @get:Rule internal val immich = FakeImmich()
   private val imageFetcher = RecordingFetcherFactory()
 
   @Before
@@ -87,43 +74,12 @@ class AssetDetailScreenTest {
         .components { add(imageFetcher) }
         .build(),
     )
-    server = MockWebServer()
-    server.start()
-    settingsStore =
-      SettingsStore(
-        PreferenceDataStoreFactory.create(
-          produceFile = { tempFolder.newFile("settings.preferences_pb") },
-        ),
-        FakeApiKeyCipher(),
-      )
-    runBlocking { settingsStore.save(server.url("/").toString(), API_KEY) }
-    val clients =
-      createImmichClients(
-        apiKey = settingsStore.apiKeySupplier,
-        serverBaseUrl = settingsStore.serverUrlSupplier,
-      )
-    repository = ImmichRepository(clients.api, settingsStore)
+    immich.connect()
   }
 
   @After
   fun tearDown() {
     SingletonImageLoader.reset()
-    server.shutdown()
-  }
-
-  private fun string(@StringRes resId: Int): String =
-    ApplicationProvider.getApplicationContext<Context>().getString(resId)
-
-  private fun waitForText(text: String) {
-    composeRule.waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) {
-      composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
-    }
-  }
-
-  private fun waitForContentDescription(description: String) {
-    composeRule.waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) {
-      composeRule.onAllNodesWithContentDescription(description).fetchSemanticsNodes().isNotEmpty()
-    }
   }
 
   private fun assetJson(isFavorite: Boolean = false, type: String = "IMAGE") =
@@ -140,43 +96,43 @@ class AssetDetailScreenTest {
 
   @Test
   fun `swiping left over the photo reveals the details panel with the favorite toggle`() {
-    server.enqueue(MockResponse().setBody(assetJson(isFavorite = false)))
-    server.enqueue(MockResponse().setBody(""))
-    val viewModel = AssetDetailViewModel(repository, "a1", noSiblings)
+    immich.server.enqueue(MockResponse().setBody(assetJson(isFavorite = false)))
+    immich.server.enqueue(MockResponse().setBody(""))
+    val viewModel = AssetDetailViewModel(immich.repository, "a1", noSiblings)
 
     composeRule.setContent { AssetDetailScreen(viewModel = viewModel, onNavigateToSettings = {}) }
-    waitForContentDescription(nameOf("a1"))
+    composeRule.waitForContentDescription(nameOf("a1"))
 
     composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { swipeLeft() }
-    waitForText(string(R.string.photo_add_favorite))
+    composeRule.waitForText(string(R.string.photo_add_favorite))
 
     composeRule.onNodeWithText(string(R.string.photo_add_favorite)).performClick()
 
-    waitForText(string(R.string.photo_remove_favorite))
-    server.takeRequest() // GET /assets/a1
-    val putRequest = server.takeRequest()
+    composeRule.waitForText(string(R.string.photo_remove_favorite))
+    immich.server.takeRequest() // GET /assets/a1
+    val putRequest = immich.server.takeRequest()
     assertEquals("PUT", putRequest.method)
     assertEquals("""{"isFavorite":true}""", putRequest.body.readUtf8())
   }
 
   @Test
   fun `a video asset shows the unsupported-playback message`() {
-    server.enqueue(MockResponse().setBody(assetJson(type = "VIDEO")))
-    val viewModel = AssetDetailViewModel(repository, "a1", noSiblings)
+    immich.server.enqueue(MockResponse().setBody(assetJson(type = "VIDEO")))
+    val viewModel = AssetDetailViewModel(immich.repository, "a1", noSiblings)
 
     composeRule.setContent { AssetDetailScreen(viewModel = viewModel, onNavigateToSettings = {}) }
 
-    waitForText(string(R.string.asset_detail_video_unsupported))
+    composeRule.waitForText(string(R.string.asset_detail_video_unsupported))
   }
 
   @Test
   fun `a load failure shows an error with a go-to-settings option`() {
-    server.enqueue(MockResponse().setResponseCode(401))
-    val viewModel = AssetDetailViewModel(repository, "a1", noSiblings)
+    immich.server.enqueue(MockResponse().setResponseCode(401))
+    val viewModel = AssetDetailViewModel(immich.repository, "a1", noSiblings)
 
     composeRule.setContent { AssetDetailScreen(viewModel = viewModel, onNavigateToSettings = {}) }
 
-    waitForText(string(R.string.error_unauthorized))
+    composeRule.waitForText(string(R.string.error_unauthorized))
   }
 
   @Test
@@ -184,15 +140,17 @@ class AssetDetailScreenTest {
     val fetch: suspend (Int?) -> ImmichResult<TimelinePage> = {
       ImmichResult.Success(TimelinePage(items = listOf(asset("a1"), asset("a2")), nextPage = null))
     }
-    server.enqueue(MockResponse().setBody(assetJson())) // exif-enrichment GET for the found asset
-    val viewModel = AssetDetailViewModel(repository, "a1", fetch)
+    immich.server.enqueue(
+      MockResponse().setBody(assetJson()),
+    ) // exif-enrichment GET for the found asset
+    val viewModel = AssetDetailViewModel(immich.repository, "a1", fetch)
 
     composeRule.setContent { AssetDetailScreen(viewModel = viewModel, onNavigateToSettings = {}) }
-    waitForContentDescription(nameOf("a1"))
+    composeRule.waitForContentDescription(nameOf("a1"))
 
     composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { swipeUp() }
 
-    waitForContentDescription(nameOf("a2"))
+    composeRule.waitForContentDescription(nameOf("a2"))
   }
 
   @Test
@@ -200,15 +158,17 @@ class AssetDetailScreenTest {
     val fetch: suspend (Int?) -> ImmichResult<TimelinePage> = {
       ImmichResult.Success(TimelinePage(items = listOf(asset("a1"), asset("a2")), nextPage = null))
     }
-    server.enqueue(MockResponse().setBody(assetJson())) // exif-enrichment GET for the found asset
-    val viewModel = AssetDetailViewModel(repository, "a1", fetch)
+    immich.server.enqueue(
+      MockResponse().setBody(assetJson()),
+    ) // exif-enrichment GET for the found asset
+    val viewModel = AssetDetailViewModel(immich.repository, "a1", fetch)
 
     composeRule.setContent { AssetDetailScreen(viewModel = viewModel, onNavigateToSettings = {}) }
-    waitForContentDescription(nameOf("a1"))
+    composeRule.waitForContentDescription(nameOf("a1"))
 
     composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { swipeDown() }
 
-    waitForContentDescription(nameOf("a1"))
+    composeRule.waitForContentDescription(nameOf("a1"))
   }
 
   @Test
@@ -218,7 +178,7 @@ class AssetDetailScreenTest {
     val fetch: suspend (Int?) -> ImmichResult<TimelinePage> = {
       ImmichResult.Success(TimelinePage(items = listOf(asset("a1")), nextPage = null))
     }
-    server.enqueue(
+    immich.server.enqueue(
       MockResponse()
         .setBody(
           """{"id": "a1", "type": "IMAGE", "originalFileName": "a1.jpg", "isFavorite": false,""" +
@@ -226,14 +186,14 @@ class AssetDetailScreenTest {
             """ "exifInfo": {"make": "Fujifilm", "model": "X-T5"}}""",
         ),
     )
-    val viewModel = AssetDetailViewModel(repository, "a1", fetch)
+    val viewModel = AssetDetailViewModel(immich.repository, "a1", fetch)
 
     composeRule.setContent { AssetDetailScreen(viewModel = viewModel, onNavigateToSettings = {}) }
-    waitForContentDescription(nameOf("a1"))
+    composeRule.waitForContentDescription(nameOf("a1"))
 
     composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { swipeLeft() }
 
-    waitForText("Fujifilm X-T5")
+    composeRule.waitForText("Fujifilm X-T5")
   }
 
   @Test
@@ -243,11 +203,11 @@ class AssetDetailScreenTest {
       fetchCalls++
       ImmichResult.Success(TimelinePage(items = listOf(asset("other")), nextPage = 2))
     }
-    server.enqueue(MockResponse().setBody(assetJson())) // the single-asset fallback fetch
-    val viewModel = AssetDetailViewModel(repository, "a1", fetch)
+    immich.server.enqueue(MockResponse().setBody(assetJson())) // the single-asset fallback fetch
+    val viewModel = AssetDetailViewModel(immich.repository, "a1", fetch)
 
     composeRule.setContent { AssetDetailScreen(viewModel = viewModel, onNavigateToSettings = {}) }
-    waitForContentDescription(nameOf("a1"))
+    composeRule.waitForContentDescription(nameOf("a1"))
 
     assertEquals(1, fetchCalls)
   }
@@ -257,21 +217,23 @@ class AssetDetailScreenTest {
     val fetch: suspend (Int?) -> ImmichResult<TimelinePage> = {
       ImmichResult.Success(TimelinePage(items = listOf(asset("a1"), asset("a2")), nextPage = null))
     }
-    server.enqueue(MockResponse().setBody(assetJson())) // exif-enrichment GET for the found asset
-    val viewModel = AssetDetailViewModel(repository, "a1", fetch)
+    immich.server.enqueue(
+      MockResponse().setBody(assetJson()),
+    ) // exif-enrichment GET for the found asset
+    val viewModel = AssetDetailViewModel(immich.repository, "a1", fetch)
 
     composeRule.setContent { AssetDetailScreen(viewModel = viewModel, onNavigateToSettings = {}) }
-    waitForContentDescription(nameOf("a1"))
+    composeRule.waitForContentDescription(nameOf("a1"))
 
     // Zoomed in: a single-finger swipe up should pan the photo, not advance to the next one.
     composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { doubleClick() }
     composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { swipeUp() }
-    waitForContentDescription(nameOf("a1"))
+    composeRule.waitForContentDescription(nameOf("a1"))
 
     // Double-tapping again zooms back to 1x, so the same swipe now advances to the next photo.
     composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { doubleClick() }
     composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { swipeUp() }
-    waitForContentDescription(nameOf("a2"))
+    composeRule.waitForContentDescription(nameOf("a2"))
   }
 
   @Test
@@ -279,11 +241,13 @@ class AssetDetailScreenTest {
     val fetch: suspend (Int?) -> ImmichResult<TimelinePage> = {
       ImmichResult.Success(TimelinePage(items = listOf(asset("a1"), asset("a2")), nextPage = null))
     }
-    server.enqueue(MockResponse().setBody(assetJson())) // exif-enrichment GET for the found asset
-    val viewModel = AssetDetailViewModel(repository, "a1", fetch)
+    immich.server.enqueue(
+      MockResponse().setBody(assetJson()),
+    ) // exif-enrichment GET for the found asset
+    val viewModel = AssetDetailViewModel(immich.repository, "a1", fetch)
 
     composeRule.setContent { AssetDetailScreen(viewModel = viewModel, onNavigateToSettings = {}) }
-    waitForContentDescription(nameOf("a1"))
+    composeRule.waitForContentDescription(nameOf("a1"))
 
     // Two-finger pinch-out: start close together at the center, spread apart to zoom in.
     composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput {
@@ -298,13 +262,13 @@ class AssetDetailScreenTest {
     // Now zoomed in: a single-finger swipe up should pan the photo, not advance to the next one.
     composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { swipeUp() }
 
-    waitForContentDescription(nameOf("a1"))
+    composeRule.waitForContentDescription(nameOf("a1"))
   }
 
   private fun showPhotos(vararg ids: String): AssetDetailViewModel {
     val viewModel = viewModelFor(*ids.map(::asset).toTypedArray())
     composeRule.setContent { AssetDetailScreen(viewModel = viewModel, onNavigateToSettings = {}) }
-    waitForContentDescription(nameOf("a1"))
+    composeRule.waitForContentDescription(nameOf("a1"))
     return viewModel
   }
 
@@ -384,9 +348,9 @@ class AssetDetailScreenTest {
       back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
       AssetDetailScreen(viewModel = viewModel, onNavigateToSettings = {})
     }
-    waitForContentDescription(nameOf("a1"))
+    composeRule.waitForContentDescription(nameOf("a1"))
     composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { swipeLeft() }
-    waitForText(string(R.string.photo_add_favorite))
+    composeRule.waitForText(string(R.string.photo_add_favorite))
 
     composeRule.runOnIdle { back.onBackPressed() }
     composeRule.waitForIdle()
@@ -398,10 +362,10 @@ class AssetDetailScreenTest {
   // Opens a1 alone, with a list still to come.
   private fun showFirstPhoto(fetch: suspend (Int?) -> ImmichResult<TimelinePage>) {
     val shown = TimelineUiState.Loaded(listOf(asset("a1")), nextPage = 1)
-    server.enqueue(MockResponse().setBody(assetJson()))
-    val viewModel = AssetDetailViewModel(repository, "a1", fetch, shown)
+    immich.server.enqueue(MockResponse().setBody(assetJson()))
+    val viewModel = AssetDetailViewModel(immich.repository, "a1", fetch, shown)
     composeRule.setContent { AssetDetailScreen(viewModel = viewModel, onNavigateToSettings = {}) }
-    waitForContentDescription(nameOf("a1"))
+    composeRule.waitForContentDescription(nameOf("a1"))
   }
 
   @Test
@@ -409,16 +373,16 @@ class AssetDetailScreenTest {
     var result: ImmichResult<TimelinePage> = ImmichResult.Failure(ImmichError.Offline)
     showFirstPhoto { result }
     composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { swipeUp() }
-    waitForText(string(R.string.timeline_load_more_failed))
+    composeRule.waitForText(string(R.string.timeline_load_more_failed))
 
     result = ImmichResult.Success(TimelinePage(listOf(asset("a3"), asset("a1"), asset("a2")), null))
     composeRule.onNodeWithText(string(R.string.timeline_load_more_failed)).performClick()
-    waitForContentDescription(nameOf("a2"))
-    server.enqueue(MockResponse().setBody(""))
+    composeRule.waitForContentDescription(nameOf("a2"))
+    immich.server.enqueue(MockResponse().setBody(""))
     composeRule.onNodeWithContentDescription(string(R.string.photo_add_favorite)).performClick()
     composeRule.waitForIdle()
 
-    val favorite = generateSequence { server.takeRequest() }.first { it.method == "PUT" }
+    val favorite = generateSequence { immich.server.takeRequest() }.first { it.method == "PUT" }
     assertEquals("/api/assets/a2", favorite.path)
   }
 
@@ -428,7 +392,7 @@ class AssetDetailScreenTest {
     showFirstPhoto { page.await() }
     composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { swipeLeft() }
     val date = formatTakenAt(ApplicationProvider.getApplicationContext(), dateOf("a1"))
-    waitForText(date)
+    composeRule.waitForText(date)
 
     page.complete(ImmichResult.Success(TimelinePage(listOf(asset("a3"), asset("a1")), null)))
     composeRule.waitForIdle()
@@ -450,8 +414,10 @@ class AssetDetailScreenTest {
     val fetch: suspend (Int?) -> ImmichResult<TimelinePage> = {
       ImmichResult.Success(TimelinePage(items = siblings.toList(), nextPage = null))
     }
-    server.enqueue(MockResponse().setBody(assetJson())) // exif-enrichment GET for the found asset
-    return AssetDetailViewModel(repository, "a1", fetch)
+    immich.server.enqueue(
+      MockResponse().setBody(assetJson()),
+    ) // exif-enrichment GET for the found asset
+    return AssetDetailViewModel(immich.repository, "a1", fetch)
   }
 
   @Test

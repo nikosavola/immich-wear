@@ -1,0 +1,65 @@
+package fi.nikosavola.immichwear
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import fi.nikosavola.immichwear.data.AssetCache
+import fi.nikosavola.immichwear.data.FakeApiKeyCipher
+import fi.nikosavola.immichwear.data.FileAssetCache
+import fi.nikosavola.immichwear.data.ImmichRepository
+import fi.nikosavola.immichwear.data.SettingsStore
+import fi.nikosavola.immichwear.data.api.createImmichClients
+import kotlinx.coroutines.runBlocking
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.rules.ExternalResource
+import org.junit.rules.TemporaryFolder
+
+internal const val API_KEY = "test-api-key"
+
+/** An Immich server on this computer, and the app's settings, cache and repository for it. */
+internal class FakeImmich : ExternalResource() {
+  private val folder = TemporaryFolder()
+  lateinit var server: MockWebServer
+    private set
+
+  lateinit var settingsStore: SettingsStore
+    private set
+
+  lateinit var assetCache: AssetCache
+    private set
+
+  lateinit var repository: ImmichRepository
+    private set
+
+  val url: String
+    get() = server.url("/").toString()
+
+  override fun before() {
+    folder.create()
+    server = MockWebServer()
+    server.start()
+    settingsStore =
+      SettingsStore(
+        PreferenceDataStoreFactory.create(
+          produceFile = { folder.newFile("settings.preferences_pb") },
+        ),
+        FakeApiKeyCipher(),
+      )
+    assetCache = FileAssetCache(folder.newFolder())
+    repository = repositoryWith(assetCache)
+  }
+
+  override fun after() {
+    server.shutdown()
+    folder.delete()
+  }
+
+  fun repositoryWith(
+    cache: AssetCache,
+    onAccountGone: suspend () -> Unit = {},
+  ): ImmichRepository {
+    val clients = createImmichClients(settingsStore.apiKeySupplier, settingsStore.serverUrlSupplier)
+    return ImmichRepository(clients.api, settingsStore, cache, onAccountGone = onAccountGone)
+  }
+
+  /** Signs in without asking the server. */
+  fun connect(apiKey: String = API_KEY) = runBlocking { settingsStore.save(url, apiKey) }
+}
