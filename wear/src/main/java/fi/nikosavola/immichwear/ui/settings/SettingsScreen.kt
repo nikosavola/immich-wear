@@ -33,6 +33,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -317,7 +318,9 @@ private fun LabeledSettingsField(
       text = label,
       style = MaterialTheme.typography.labelMedium,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
-      modifier = Modifier.padding(horizontal = FIELD_TEXT_PADDING),
+      // The field below says it too.
+      modifier =
+        Modifier.padding(horizontal = FIELD_TEXT_PADDING).semantics { hideFromAccessibility() },
     )
     // The outer Box (not the BasicTextField itself) owns the min-height: BasicTextField has no
     // decorationBox here, so it top-aligns its content rather than centering it in extra height.

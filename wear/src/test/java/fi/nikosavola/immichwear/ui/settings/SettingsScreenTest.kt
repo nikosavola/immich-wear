@@ -5,12 +5,15 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher.Companion.expectValue
+import androidx.compose.ui.test.SemanticsMatcher.Companion.keyNotDefined
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -108,6 +111,19 @@ class SettingsScreenTest {
 
     waitForText(string(R.string.settings_server_url_label))
     composeRule.onNodeWithText(string(R.string.settings_connect_button)).assertIsNotEnabled()
+  }
+
+  @Test
+  fun `a screen reader hears the name of each field once`() {
+    val viewModel = SettingsViewModel(repository, settingsStore)
+    composeRule.setContent { SettingsScreen(viewModel = viewModel, supportsDirectLogin = true) }
+    waitForText(string(R.string.settings_server_url_label))
+
+    for (label in listOf(R.string.settings_server_url_label, R.string.settings_api_key_label)) {
+      val named = hasText(string(label)) or hasContentDescription(string(label))
+      val spoken = keyNotDefined(SemanticsProperties.HideFromAccessibility)
+      composeRule.onAllNodes(named and spoken).assertCountEquals(1)
+    }
   }
 
   @Test
