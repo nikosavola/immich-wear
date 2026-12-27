@@ -35,6 +35,7 @@ private const val QUIET_ROUNDS = 4
 private const val QUIET_MILLIS = 25L
 private const val PAST_THE_CACHE = 9
 private const val CAPTION_GONE_MILLIS = 6_000L
+private const val FAILURE_GONE_MILLIS = 10_000L
 private const val DOUBLE_TAP_MILLIS = 1_000L
 private const val TO_THE_TOP = 3
 private const val LOW_ON_SCREEN = 0.9f
@@ -140,6 +141,23 @@ class WatchTasksTest(private val screen: String, private val font: Float) {
     journey.await(Regex("Remove from favorites"))
     journey.finish("favorite-latest-photo")
     assertTrue(server.library.first().id in server.favorites)
+  }
+
+  @Test
+  fun `a favorite that couldn't be saved says so`() {
+    openApp()
+    journey.tap(Regex("Latest photo"))
+    settle()
+    server.isDown = true
+    journey.tap(Regex("Add to favorites"))
+    journey.await(Regex("Couldn't save"))
+    // The text fades in.
+    rule.mainClock.advanceTimeBy(DOUBLE_TAP_MILLIS)
+    journey.finish("favorite-not-saved")
+    rule.mainClock.advanceTimeBy(FAILURE_GONE_MILLIS)
+    settle()
+    assertShows(server.library.first())
+    assertTrue(shownNodes().none { it.spokenLabel() == "Couldn't save" })
   }
 
   @Test

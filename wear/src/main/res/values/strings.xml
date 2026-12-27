@@ -43,6 +43,7 @@
     <string name="photo_details">Details</string>
     <string name="photo_add_favorite">Add to favorites</string>
     <string name="photo_remove_favorite">Remove from favorites</string>
+    <string name="photo_favorite_failed">Couldn\'t save</string>
     <string name="photo_not_loaded">Couldn\'t load it. Tap to retry.</string>
     <string name="asset_detail_video_unsupported">Videos don\'t play here</string>
 
