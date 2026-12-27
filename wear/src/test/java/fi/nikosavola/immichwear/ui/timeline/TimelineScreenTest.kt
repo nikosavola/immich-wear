@@ -9,8 +9,11 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.wear.compose.material3.Text
 import fi.nikosavola.immichwear.FakeImmich
 import fi.nikosavola.immichwear.R
@@ -102,6 +105,24 @@ class TimelineScreenTest {
 
     composeRule.waitForText(CLICKED_MARKER)
     assertTrue(clickedAssetId == "asset-1")
+  }
+
+  @Test
+  fun `pulling the list down brings new photos`() {
+    immich.connect()
+    for (photos in listOf(listOf("asset-1"), listOf("asset-2", "asset-1"))) {
+      val items = photos.joinToString { assetJson(it) }
+      immich.server.enqueue(
+        MockResponse().setBody("""{"assets": {"items": [$items], "nextPage": null}}"""),
+      )
+    }
+    val viewModel = PagedAssetsViewModel(immich.repository::timeline)
+    composeRule.setContent { AllPhotos(viewModel) }
+    composeRule.waitForContentDescription(nameOf("asset-1"))
+
+    composeRule.onRoot().performTouchInput { swipeDown(startY = height * 0.4f) }
+
+    composeRule.waitForContentDescription(nameOf("asset-2"))
   }
 
   @Test

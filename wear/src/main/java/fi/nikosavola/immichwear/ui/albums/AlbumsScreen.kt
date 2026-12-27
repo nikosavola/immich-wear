@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -16,6 +17,8 @@ import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.CardDefaults
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.PullToRefreshBox
+import androidx.wear.compose.material3.PullToRefreshState
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
@@ -36,39 +39,49 @@ fun AlbumsScreen(
   onNavigateToSettings: () -> Unit,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
   val listState = rememberTransformingLazyColumnState()
   val transformationSpec = rememberTransformationSpec()
 
   ListScaffold(listState) { contentPadding ->
-    TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
-      item { ListHeader { Text(text = stringResource(R.string.albums_title)) } }
-      when (val state = uiState) {
-        is AlbumsUiState.Loading -> {
-          item { LoadingRow() }
-        }
-        is AlbumsUiState.Error -> {
-          item {
-            ErrorContent(
-              error = state.error,
-              onRetry = viewModel::load,
-              onGoToSettings = onNavigateToSettings,
-            )
+    PullToRefreshBox(
+      isRefreshing = isRefreshing,
+      state = remember { PullToRefreshState() },
+      onRefresh = { viewModel.refresh() },
+      enabled = uiState is AlbumsUiState.Loaded,
+    ) {
+      TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
+        item { ListHeader { Text(text = stringResource(R.string.albums_title)) } }
+        when (val state = uiState) {
+          is AlbumsUiState.Loading -> {
+            item { LoadingRow() }
           }
-        }
-        is AlbumsUiState.Loaded -> {
-          if (state.albums.isEmpty()) {
-            item { AlbumsMessage(text = stringResource(R.string.albums_empty)) }
-          } else {
-            items(items = state.albums, key = AlbumDto::id) { album ->
-              AlbumRow(
-                album = album,
-                onClick = { onAlbumClick(album) },
-                modifier =
-                  Modifier.fillMaxWidth()
-                    .transformedHeight(this, transformationSpec)
-                    .minimumVerticalContentPadding(CardDefaults.minimumVerticalListContentPadding),
-                transformation = SurfaceTransformation(transformationSpec),
+          is AlbumsUiState.Error -> {
+            item {
+              ErrorContent(
+                error = state.error,
+                onRetry = viewModel::load,
+                onGoToSettings = onNavigateToSettings,
               )
+            }
+          }
+          is AlbumsUiState.Loaded -> {
+            if (state.albums.isEmpty()) {
+              item { AlbumsMessage(text = stringResource(R.string.albums_empty)) }
+            } else {
+              items(items = state.albums, key = AlbumDto::id) { album ->
+                AlbumRow(
+                  album = album,
+                  onClick = { onAlbumClick(album) },
+                  modifier =
+                    Modifier.fillMaxWidth()
+                      .transformedHeight(this, transformationSpec)
+                      .minimumVerticalContentPadding(
+                        CardDefaults.minimumVerticalListContentPadding,
+                      ),
+                  transformation = SurfaceTransformation(transformationSpec),
+                )
+              }
             }
           }
         }

@@ -8,6 +8,7 @@ import fi.nikosavola.immichwear.data.api.dto.AssetDto
 import fi.nikosavola.immichwear.data.api.dto.AssetTypeEnum
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -15,6 +16,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private fun asset(id: String) =
@@ -114,5 +117,29 @@ class PagedAssetsTest {
       favorites = favorites.drop(1)
       viewModel.loadMore()
       assertEquals(listOf("a1", "a2", "a3", "a4"), shown())
+    }
+
+  @Test
+  fun `a refresh keeps the photos until the new ones are there, or when they don't come`() =
+    runTest(UnconfinedTestDispatcher()) {
+      Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+      val answers = Channel<ImmichResult<TimelinePage>>()
+      val viewModel = PagedAssetsViewModel(fetch = { answers.receive() })
+
+      fun shown() = viewModel.uiState.value as TimelineUiState.Loaded
+      answers.send(ImmichResult.Success(TimelinePage(listOf(asset("a1")), nextPage = 2)))
+
+      viewModel.refresh()
+      assertEquals(listOf(asset("a1")), shown().items)
+      assertTrue(viewModel.isRefreshing.value)
+      answers.send(ImmichResult.Success(TimelinePage(listOf(asset("a2"), asset("a1")), 2)))
+      assertEquals(listOf(asset("a2"), asset("a1")), shown().items)
+      assertFalse(viewModel.isRefreshing.value)
+
+      viewModel.refresh()
+      answers.send(ImmichResult.Failure(ImmichError.Offline))
+      assertEquals(listOf(asset("a2"), asset("a1")), shown().items)
+      assertTrue(shown().isFromCache)
+      assertFalse(viewModel.isRefreshing.value)
     }
 }

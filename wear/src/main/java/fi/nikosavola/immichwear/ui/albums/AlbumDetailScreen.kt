@@ -16,6 +16,7 @@ fun AlbumDetailScreen(
   onNavigateToSettings: () -> Unit,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
   AssetGridScreen(
     title = albumName.ifEmpty { stringResource(R.string.albums_title) },
     uiState = uiState,
@@ -23,6 +24,8 @@ fun AlbumDetailScreen(
     onAssetClick = onAssetClick,
     onLoadMore = viewModel::loadMore,
     onRetry = viewModel::load,
+    isRefreshing = isRefreshing,
+    onRefresh = viewModel::refresh,
     onGoToSettings = onNavigateToSettings,
   )
 }

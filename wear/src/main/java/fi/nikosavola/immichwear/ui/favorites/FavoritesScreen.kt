@@ -15,6 +15,7 @@ fun FavoritesScreen(
   onNavigateToSettings: () -> Unit,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
   AssetGridScreen(
     title = stringResource(R.string.favorites_title),
     uiState = uiState,
@@ -22,6 +23,8 @@ fun FavoritesScreen(
     onAssetClick = onAssetClick,
     onLoadMore = viewModel::loadMore,
     onRetry = viewModel::load,
+    isRefreshing = isRefreshing,
+    onRefresh = viewModel::refresh,
     onGoToSettings = onNavigateToSettings,
   )
 }
