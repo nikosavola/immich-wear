@@ -10,6 +10,7 @@ import coil3.asImage
 import coil3.memory.MemoryCache
 import fi.nikosavola.immichwear.R
 import fi.nikosavola.immichwear.TestImmichApp
+import fi.nikosavola.immichwear.ui.detail.formatTakenAt
 import fi.nikosavola.immichwear.ui.detail.thumbnailMemoryCacheKey
 import fi.nikosavola.immichwear.ui.navigation.ImmichRoutes
 import kotlinx.coroutines.runBlocking
@@ -27,6 +28,8 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+
+private const val TAKEN = "2026-01-01T00:00:00Z"
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = TestImmichApp::class)
@@ -53,7 +56,7 @@ class TileContentTest {
   private fun photos(vararg ids: String): MockResponse {
     val items = ids.joinToString {
       """{"id": "$it", "type": "IMAGE", "originalFileName": "$it.jpg",""" +
-        """ "localDateTime": "2026-01-01T00:00:00Z"}"""
+        """ "localDateTime": "$TAKEN"}"""
     }
     return MockResponse().setBody("""{"assets": {"items": [$items], "nextPage": null}}""")
   }
@@ -122,6 +125,16 @@ class TileContentTest {
     putInImageCache("favorite", "recent")
 
     assertEquals("photo:favorite", tile().resourcesVersion)
+  }
+
+  @Test
+  fun `a screen reader hears when the photo was taken`() {
+    connect { photos("a1") }
+    putInImageCache("a1")
+
+    val name = box(tile()).modifiers?.semantics?.contentDescription?.value
+
+    assertEquals(app.getString(R.string.photo_name, formatTakenAt(app, TAKEN)), name)
   }
 
   @Test

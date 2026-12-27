@@ -1,5 +1,6 @@
 package fi.nikosavola.immichwear.ui.detail
 
+import android.content.Context
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -92,12 +93,11 @@ fun rememberPhotoCaptionState(): PhotoCaptionState {
 }
 
 /** What a screen reader calls the photo. */
-@Composable
-internal fun photoName(asset: AssetDto): String {
+internal fun photoName(context: Context, asset: AssetDto): String {
   val name = if (asset.type == AssetTypeEnum.VIDEO) R.string.video_name else R.string.photo_name
-  val taken = formatTakenAt(LocalContext.current, asset.localDateTime)
+  val taken = formatTakenAt(context, asset.localDateTime)
   val place = asset.exifInfo?.let(::formatLocation)
-  return stringResource(name, listOfNotNull(taken, place).joinToString(", "))
+  return context.getString(name, listOfNotNull(taken, place).joinToString(", "))
 }
 
 @Composable
