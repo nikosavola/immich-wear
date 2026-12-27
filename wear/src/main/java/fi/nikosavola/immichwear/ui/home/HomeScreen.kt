@@ -1,6 +1,5 @@
 package fi.nikosavola.immichwear.ui.home
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -16,13 +15,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
-import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CardDefaults
-import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
@@ -30,6 +27,8 @@ import androidx.wear.compose.material3.lazy.TransformationSpec
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import fi.nikosavola.immichwear.R
+import fi.nikosavola.immichwear.ui.BigButton
+import fi.nikosavola.immichwear.ui.BigButtonRow
 import fi.nikosavola.immichwear.ui.ListScaffold
 import fi.nikosavola.immichwear.ui.LoadingRow
 import fi.nikosavola.immichwear.ui.PhotoCard
@@ -143,33 +142,38 @@ private fun TransformingLazyColumnScope.connectedHomeItems(
       )
     }
   }
-  item(key = "all") { HomeRow(R.string.timeline_title, actions.onAllPhotos, transformationSpec) }
-  item(key = "albums") { HomeRow(R.string.albums_title, actions.onAlbums, transformationSpec) }
-  item(key = "favorites") {
-    HomeRow(R.string.favorites_title, actions.onFavorites, transformationSpec)
-  }
-  item(key = "settings") {
-    HomeRow(
-      R.string.settings_title,
-      actions.onSettings,
-      transformationSpec,
-      Modifier.minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
-    )
-  }
+  browseItems(transformationSpec, actions)
 }
 
-@Composable
-private fun TransformingLazyColumnItemScope.HomeRow(
-  @StringRes title: Int,
-  onClick: () -> Unit,
+private fun TransformingLazyColumnScope.browseItems(
   transformationSpec: TransformationSpec,
-  modifier: Modifier = Modifier,
+  actions: HomeActions,
 ) {
-  FilledTonalButton(
-    onClick = onClick,
-    modifier = modifier.fillMaxWidth().transformedHeight(this, transformationSpec),
-    transformation = SurfaceTransformation(transformationSpec),
-  ) {
-    Text(text = stringResource(title))
+  item(key = "photos") {
+    BigButtonRow(
+      listOf(
+        BigButton(
+          R.drawable.ic_photos,
+          label = R.string.home_photos,
+          name = R.string.timeline_title,
+          onClick = actions.onAllPhotos,
+        ),
+        BigButton(R.drawable.ic_albums, R.string.albums_title, onClick = actions.onAlbums),
+      ),
+      SurfaceTransformation(transformationSpec),
+      Modifier.fillMaxWidth().transformedHeight(this, transformationSpec),
+    )
+  }
+  item(key = "favorites") {
+    BigButtonRow(
+      listOf(
+        BigButton(R.drawable.ic_favorite, R.string.favorites_title, onClick = actions.onFavorites),
+        BigButton(R.drawable.ic_settings, R.string.settings_title, onClick = actions.onSettings),
+      ),
+      SurfaceTransformation(transformationSpec),
+      Modifier.fillMaxWidth()
+        .transformedHeight(this, transformationSpec)
+        .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+    )
   }
 }

@@ -121,10 +121,10 @@ class EndToEndFlowTest {
     composeRule.onNodeWithText(string(R.string.settings_connect_button)).performClick()
 
     // Leads back to Home, now showing the connected menu.
-    waitForText(string(R.string.timeline_title))
+    waitForContentDescription(string(R.string.timeline_title))
 
     // Home -> Timeline, one asset.
-    composeRule.onNodeWithText(string(R.string.timeline_title)).performClick()
+    composeRule.onNodeWithContentDescription(string(R.string.timeline_title)).performClick()
     waitForContentDescription(nameOf("asset-1"))
 
     // Timeline -> AssetDetail.
