@@ -10,8 +10,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -32,23 +35,22 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.pager.PagerState
 import androidx.wear.compose.foundation.pager.VerticalPager
 import androidx.wear.compose.material3.Icon
-import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.SwipeToDismissBox
-import androidx.wear.compose.material3.Text
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
 import fi.nikosavola.immichwear.R
 import fi.nikosavola.immichwear.data.api.dto.AssetDto
 import fi.nikosavola.immichwear.data.api.dto.AssetTypeEnum
 import fi.nikosavola.immichwear.ui.ErrorContent
+import fi.nikosavola.immichwear.ui.LoadingIndicator
 import fi.nikosavola.immichwear.ui.timeline.RetryRow
 
 private val VIDEO_SCRIM = Color.Black.copy(alpha = 0.55f)
@@ -62,13 +64,7 @@ fun AssetDetailScreen(viewModel: AssetDetailViewModel, onNavigateToSettings: () 
 
   when (val state = uiState) {
     is AssetDetailUiState.Loading -> {
-      CenteredScreen {
-        Text(
-          text = stringResource(R.string.loading),
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
+      CenteredScreen { LoadingIndicator() }
     }
     is AssetDetailUiState.Error -> {
       CenteredScreen {
@@ -232,11 +228,7 @@ private fun MorePhotos(hasFailed: Boolean, onRetry: () -> Unit, modifier: Modifi
       modifier = modifier,
     )
   } else {
-    Text(
-      text = stringResource(R.string.loading),
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-      modifier = modifier,
-    )
+    LoadingIndicator(modifier)
   }
 }
 
@@ -270,12 +262,7 @@ private fun ZoomableAssetPhoto(
 ) {
   val isRevealing by remember(motion) { derivedStateOf { motion.reveal > 0f } }
   val isZoomed by remember(motion) { derivedStateOf { motion.isZoomed } }
-  val showButtonsLabel = stringResource(R.string.photo_show_buttons)
-  val actions =
-    listOf(
-      accessibilityAction(stringResource(R.string.photo_details), onShowDetails),
-      accessibilityAction(favoriteLabel(asset), onToggleFavorite),
-    )
+  val loading = remember(asset.id) { PhotoLoading() }
 
   Box(
     modifier =
@@ -295,6 +282,7 @@ private fun ZoomableAssetPhoto(
     AssetPhoto(
       asset = asset,
       showsPlayBadge = !captionState.isVisible,
+      loading = loading,
       onPreviewLoaded = onPreviewLoaded,
       modifier =
         Modifier.graphicsLayer {
@@ -303,18 +291,14 @@ private fun ZoomableAssetPhoto(
             scaleX = motion.zoom
             scaleY = motion.zoom
           }
-          .semantics {
-            onClick(showButtonsLabel) {
-              captionState.show()
-              true
-            }
-            customActions = actions
-          },
+          .photoActions(asset, captionState, onToggleFavorite, onShowDetails),
     )
     PhotoCaption(
       asset = asset,
       isTogglingFavorite = isTogglingFavorite,
       isVisible = captionState.isVisible && !isZoomed,
+      // Leaves room for the button to try again.
+      showsPlace = !loading.hasFailed,
       onToggleFavorite = {
         captionState.show()
         onToggleFavorite()
@@ -328,11 +312,47 @@ private fun ZoomableAssetPhoto(
   }
 }
 
+// The gestures of the photo, for people who can't make them.
+@Composable
+private fun Modifier.photoActions(
+  asset: AssetDto,
+  captionState: PhotoCaptionState,
+  onToggleFavorite: () -> Unit,
+  onShowDetails: () -> Unit,
+): Modifier {
+  val showButtonsLabel = stringResource(R.string.photo_show_buttons)
+  val actions =
+    listOf(
+      accessibilityAction(stringResource(R.string.photo_details), onShowDetails),
+      accessibilityAction(favoriteLabel(asset), onToggleFavorite),
+    )
+  return semantics {
+    onClick(showButtonsLabel) {
+      captionState.show()
+      true
+    }
+    customActions = actions
+  }
+}
+
 private fun accessibilityAction(label: String, action: () -> Unit) =
   CustomAccessibilityAction(label) {
     action()
     true
   }
+
+@Stable
+private class PhotoLoading {
+  var state by mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty)
+  var attempts by mutableIntStateOf(0)
+
+  val hasFailed: Boolean
+    get() = state is AsyncImagePainter.State.Error
+
+  /** Whether not even the thumbnail is there to look at. */
+  val showsNothing: Boolean
+    get() = state is AsyncImagePainter.State.Loading && state.painter == null
+}
 
 @Composable
 private fun BoxScope.AssetPhoto(
@@ -340,25 +360,32 @@ private fun BoxScope.AssetPhoto(
   modifier: Modifier = Modifier,
   // The caption says it in words, and reaches up here with large text.
   showsPlayBadge: Boolean = true,
+  loading: PhotoLoading = remember(asset.id) { PhotoLoading() },
   onPreviewLoaded: () -> Unit = {},
 ) {
   val context = LocalPlatformContext.current
-  var hasFailed by remember(asset.id) { mutableStateOf(false) }
-  AsyncImage(
-    model = remember(asset.id) { previewRequest(context, asset.id) },
-    onSuccess = { onPreviewLoaded() },
-    onError = { hasFailed = true },
-    contentDescription = photoName(asset),
-    contentScale = ContentScale.Fit,
-    modifier = modifier.fillMaxSize(),
-  )
-  if (hasFailed) {
-    Text(
-      text = stringResource(R.string.photo_not_loaded),
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-      textAlign = TextAlign.Center,
-      modifier = Modifier.align(OVERLAY_POSITION).padding(horizontal = 24.dp),
+  key(loading.attempts) {
+    AsyncImage(
+      model = remember(asset.id) { previewRequest(context, asset.id) },
+      onLoading = { loading.state = it },
+      onSuccess = {
+        loading.state = it
+        onPreviewLoaded()
+      },
+      onError = { loading.state = it },
+      contentDescription = photoName(asset),
+      contentScale = ContentScale.Fit,
+      modifier = modifier.fillMaxSize(),
     )
+  }
+  if (loading.hasFailed) {
+    RetryRow(
+      text = stringResource(R.string.photo_not_loaded),
+      onClick = { loading.attempts++ },
+      modifier = Modifier.align(OVERLAY_POSITION).padding(horizontal = 16.dp),
+    )
+  } else if (loading.showsNothing) {
+    LoadingIndicator(Modifier.align(OVERLAY_POSITION))
   } else if (asset.type == AssetTypeEnum.VIDEO && showsPlayBadge) {
     Icon(
       painter = painterResource(R.drawable.ic_play_arrow),
