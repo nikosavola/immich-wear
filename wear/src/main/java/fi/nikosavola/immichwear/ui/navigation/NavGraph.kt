@@ -19,6 +19,7 @@ import fi.nikosavola.immichwear.data.ImmichRepository
 import fi.nikosavola.immichwear.data.ImmichResult
 import fi.nikosavola.immichwear.data.TimelinePage
 import fi.nikosavola.immichwear.di.AppContainer
+import fi.nikosavola.immichwear.ui.PinchHost
 import fi.nikosavola.immichwear.ui.albums.AlbumDetailScreen
 import fi.nikosavola.immichwear.ui.albums.AlbumsScreen
 import fi.nikosavola.immichwear.ui.albums.AlbumsViewModel
@@ -48,40 +49,42 @@ fun ImmichNavHost(
 ) {
   // What the viewer pages through. Not saved: after the process was recreated it fetches the list.
   val shownPhotos = remember { ShownPhotos() }
-  AppScaffold {
-    SwipeDismissableNavHost(navController = navController, startDestination = startDestination) {
-      composable(ImmichRoutes.HOME) { HomeDestination(appContainer, navController, shownPhotos) }
-      composable(ImmichRoutes.SETTINGS) { SettingsDestination(appContainer) }
-      composable(ImmichRoutes.TIMELINE) {
-        TimelineDestination(appContainer, navController, shownPhotos)
-      }
-      composable(ImmichRoutes.FAVORITES) {
-        FavoritesDestination(appContainer, navController, shownPhotos)
-      }
-      composable(
-        ImmichRoutes.ASSET_DETAIL_PATTERN,
-        arguments =
-          listOf(
-            navArgument(SOURCE_ARG) { type = NavType.StringType },
-            navArgument(ASSET_ID_ARG) { type = NavType.StringType },
-          ),
-      ) { backStackEntry ->
-        val source = backStackEntry.arguments?.getString(SOURCE_ARG).orEmpty()
-        val assetId = backStackEntry.arguments?.getString(ASSET_ID_ARG).orEmpty()
-        AssetDetailDestination(appContainer, navController, shownPhotos, source, assetId)
-      }
-      composable(ImmichRoutes.ALBUMS) { AlbumsDestination(appContainer, navController) }
-      composable(
-        ImmichRoutes.ALBUM_DETAIL_PATTERN,
-        arguments =
-          listOf(
-            navArgument(ALBUM_ID_ARG) { type = NavType.StringType },
-            navArgument(ALBUM_NAME_ARG) { defaultValue = "" },
-          ),
-      ) { backStackEntry ->
-        val albumId = backStackEntry.arguments?.getString(ALBUM_ID_ARG).orEmpty()
-        val name = backStackEntry.arguments?.getString(ALBUM_NAME_ARG).orEmpty()
-        AlbumDetailDestination(appContainer, navController, shownPhotos, albumId, name)
+  PinchHost {
+    AppScaffold {
+      SwipeDismissableNavHost(navController = navController, startDestination = startDestination) {
+        composable(ImmichRoutes.HOME) { HomeDestination(appContainer, navController, shownPhotos) }
+        composable(ImmichRoutes.SETTINGS) { SettingsDestination(appContainer) }
+        composable(ImmichRoutes.TIMELINE) {
+          TimelineDestination(appContainer, navController, shownPhotos)
+        }
+        composable(ImmichRoutes.FAVORITES) {
+          FavoritesDestination(appContainer, navController, shownPhotos)
+        }
+        composable(
+          ImmichRoutes.ASSET_DETAIL_PATTERN,
+          arguments =
+            listOf(
+              navArgument(SOURCE_ARG) { type = NavType.StringType },
+              navArgument(ASSET_ID_ARG) { type = NavType.StringType },
+            ),
+        ) { backStackEntry ->
+          val source = backStackEntry.arguments?.getString(SOURCE_ARG).orEmpty()
+          val assetId = backStackEntry.arguments?.getString(ASSET_ID_ARG).orEmpty()
+          AssetDetailDestination(appContainer, navController, shownPhotos, source, assetId)
+        }
+        composable(ImmichRoutes.ALBUMS) { AlbumsDestination(appContainer, navController) }
+        composable(
+          ImmichRoutes.ALBUM_DETAIL_PATTERN,
+          arguments =
+            listOf(
+              navArgument(ALBUM_ID_ARG) { type = NavType.StringType },
+              navArgument(ALBUM_NAME_ARG) { defaultValue = "" },
+            ),
+        ) { backStackEntry ->
+          val albumId = backStackEntry.arguments?.getString(ALBUM_ID_ARG).orEmpty()
+          val name = backStackEntry.arguments?.getString(ALBUM_NAME_ARG).orEmpty()
+          AlbumDetailDestination(appContainer, navController, shownPhotos, albumId, name)
+        }
       }
     }
   }

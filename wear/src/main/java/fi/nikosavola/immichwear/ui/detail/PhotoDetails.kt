@@ -20,9 +20,9 @@ import androidx.wear.compose.material3.CardDefaults
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import fi.nikosavola.immichwear.data.api.dto.AssetDto
+import fi.nikosavola.immichwear.ui.ListScaffold
 
 @Composable
 internal fun PhotoDetailsScreen(
@@ -31,7 +31,7 @@ internal fun PhotoDetailsScreen(
   onToggleFavorite: () -> Unit,
 ) {
   val listState = rememberTransformingLazyColumnState()
-  ScreenScaffold(scrollState = listState) { contentPadding ->
+  ListScaffold(listState) { contentPadding ->
     PhotoDetailsList(
       asset = asset,
       isTogglingFavorite = isTogglingFavorite,
