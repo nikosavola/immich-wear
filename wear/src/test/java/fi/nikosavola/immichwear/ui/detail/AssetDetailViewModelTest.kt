@@ -1,15 +1,11 @@
 package fi.nikosavola.immichwear.ui.detail
 
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import fi.nikosavola.immichwear.data.FakeApiKeyCipher
+import fi.nikosavola.immichwear.FakeImmich
 import fi.nikosavola.immichwear.data.ImmichError
-import fi.nikosavola.immichwear.data.ImmichRepository
 import fi.nikosavola.immichwear.data.ImmichResult
-import fi.nikosavola.immichwear.data.SettingsStore
 import fi.nikosavola.immichwear.data.TimelinePage
-import fi.nikosavola.immichwear.data.api.createImmichClients
 import fi.nikosavola.immichwear.data.api.dto.AssetDto
 import fi.nikosavola.immichwear.data.api.dto.AssetTypeEnum
 import fi.nikosavola.immichwear.ui.timeline.TimelineUiState
@@ -30,7 +26,6 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -40,17 +35,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 
 private const val TIMEOUT_MS = 5_000L
 private const val POLL_MS = 10L
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AssetDetailViewModelTest {
-  @get:Rule val tempFolder = TemporaryFolder()
-
-  private lateinit var server: MockWebServer
-  private lateinit var repository: ImmichRepository
+  @get:Rule internal val immich = FakeImmich()
   private val viewModels = mutableListOf<AssetDetailViewModel>()
 
   // Held closed to keep GET /assets/a1 (the EXIF fetch) in flight for as long as a test needs.
@@ -66,8 +57,7 @@ class AssetDetailViewModelTest {
   @Before
   fun setUp() {
     Dispatchers.setMain(Dispatchers.Unconfined)
-    server = MockWebServer()
-    server.dispatcher =
+    immich.server.dispatcher =
       object : Dispatcher() {
         override fun dispatch(request: RecordedRequest): MockResponse =
           when {
@@ -90,21 +80,7 @@ class AssetDetailViewModelTest {
             }
           }
       }
-    server.start()
-    val settingsStore =
-      SettingsStore(
-        PreferenceDataStoreFactory.create(
-          produceFile = { tempFolder.newFile("settings.preferences_pb") },
-        ),
-        FakeApiKeyCipher(),
-      )
-    runBlocking { settingsStore.save(server.url("/").toString(), "test-api-key") }
-    val clients =
-      createImmichClients(
-        apiKey = settingsStore.apiKeySupplier,
-        serverBaseUrl = settingsStore.serverUrlSupplier,
-      )
-    repository = ImmichRepository(clients.api, settingsStore)
+    immich.connect()
   }
 
   @After
@@ -113,7 +89,6 @@ class AssetDetailViewModelTest {
     favoriteGate.countDown()
     // A request that outlives its test resumes on a Main that is gone, and fails a later test.
     runBlocking { viewModels.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() } }
-    server.shutdown()
     Dispatchers.resetMain()
   }
 
@@ -140,7 +115,10 @@ class AssetDetailViewModelTest {
     fetch: suspend (Int?) -> ImmichResult<TimelinePage>,
     shown: TimelineUiState.Loaded? = null,
     savedState: SavedStateHandle = SavedStateHandle(),
-  ) = AssetDetailViewModel(repository, openedId, fetch, shown, savedState).also { viewModels += it }
+  ) =
+    AssetDetailViewModel(immich.repository, openedId, fetch, shown, savedState).also {
+      viewModels += it
+    }
 
   private suspend fun AssetDetailViewModel.awaitLoaded(
     predicate: (AssetDetailUiState.Loaded) -> Boolean = { true },
@@ -342,7 +320,7 @@ class AssetDetailViewModelTest {
     favoriteGate.countDown()
 
     withTimeout(TIMEOUT_MS) {
-      while (!repository.withFavoriteChange(asset("a1")).isFavorite) delay(POLL_MS)
+      while (!immich.repository.withFavoriteChange(asset("a1")).isFavorite) delay(POLL_MS)
     }
   }
 
