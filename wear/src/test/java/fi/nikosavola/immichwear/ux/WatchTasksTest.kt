@@ -33,6 +33,7 @@ private const val QUIET_MILLIS = 25L
 private const val PAST_THE_CACHE = 9
 private const val CAPTION_GONE_MILLIS = 6_000L
 private const val DOUBLE_TAP_MILLIS = 1_000L
+private const val LOW_ON_SCREEN = 0.9f
 
 /** Does what people open the app for, and keeps a storyboard and the cost of each task. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -314,6 +315,54 @@ class WatchTasksTest(private val screen: String, private val font: Float) {
     journey.back()
     settle()
     sweep.walk("not-connected")
+    assertEquals("", sweep.problems.joinToString("\n"))
+  }
+
+  @Test
+  fun `a slow server shows that it is being waited for`() {
+    val sweep = ScreenSweep(rule, File("build/screen-sweep/$name"), round = true, settle = ::settle)
+    openApp()
+    val hold = CountDownLatch(1)
+    server.hold = hold
+    for (list in listOf("All photos", "Albums")) {
+      journey.tap(Regex(list))
+      journey.await(Regex("Loading"))
+      sweep.walk("slow-${list.filter(Char::isLetter)}", maxSwipes = 0)
+      journey.back()
+    }
+    journey.tap(Regex("Latest photo"))
+    swipeUp()
+    journey.await(Regex("Loading"))
+    sweep.walk("slow-next-photos", maxSwipes = 0)
+    // The list arrives, and its pictures take longer.
+    server.hold = null
+    server.picturesHold = CountDownLatch(1)
+    hold.countDown()
+    settle()
+    repeat(PAST_THE_CACHE) { swipeUp() }
+    journey.await(Regex("Loading"))
+    sweep.walk("slow-photo", maxSwipes = 0)
+    server.picturesHold?.countDown()
+    assertEquals("", sweep.problems.joinToString("\n"))
+  }
+
+  @Test
+  fun `a photo that wasn't loaded can be asked for again`() {
+    val sweep = ScreenSweep(rule, File("build/screen-sweep/$name"), round = true, settle = ::settle)
+    openApp()
+    journey.tap(Regex("Latest photo"))
+    settle()
+    server.lacksPictures = true
+    repeat(PAST_THE_CACHE) { swipeUp() }
+    rule.onRoot().performTouchInput { click(Offset(centerX, height * LOW_ON_SCREEN)) }
+    rule.mainClock.advanceTimeBy(DOUBLE_TAP_MILLIS)
+    journey.await(Regex("Details"))
+    settle()
+    sweep.walk("no-picture", maxSwipes = 0)
+    server.lacksPictures = false
+    journey.tap(Regex("Tap to retry"))
+    settle()
+    assertTrue(shownNodes().none { it.spokenLabel()?.contains("Tap to retry") == true })
     assertEquals("", sweep.problems.joinToString("\n"))
   }
 

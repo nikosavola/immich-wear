@@ -29,6 +29,8 @@ import java.time.LocalDateTime
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
 import kotlinx.serialization.encodeToString
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -55,11 +57,20 @@ internal class DemoServer {
   /** Set to make the memories wait until the latch opens. */
   @Volatile var memoriesHold: CountDownLatch? = null
 
+  /** Set to make every answer wait until the latch opens. */
+  @Volatile var hold: CountDownLatch? = null
+
+  /** Set to make every picture wait until the latch opens. */
+  @Volatile var picturesHold: CountDownLatch? = null
+
   val favorites: MutableSet<String> = ConcurrentHashMap.newKeySet()
   val url: String
     get() = server.url("/").toString()
 
   @Volatile var isDown = false
+
+  /** Set for pictures that the server hasn't made yet, while it answers everything else. */
+  @Volatile var lacksPictures = false
 
   private val newest: LocalDateTime = LocalDate.now().atTime(9, 41)
   val library: List<AssetDto> =
@@ -91,8 +102,10 @@ internal class DemoServer {
   val photos = Interceptor { chain ->
     val id = chain.request.data.toString().substringAfter("assets/").substringBefore('/')
     // Pictures seen before are still in the app's cache.
-    if (isDown && !pictures.containsKey(id)) {
-      ErrorResult(image = null, request = chain.request, throwable = IOException("server is down"))
+    val isNew = !pictures.containsKey(id)
+    if (isNew) picturesHold?.let { hold -> runInterruptible(Dispatchers.IO) { hold.await() } }
+    if (isNew && (isDown || lacksPictures)) {
+      ErrorResult(image = null, request = chain.request, throwable = IOException("no picture"))
     } else {
       val picture = pictures.getOrPut(id) { draw(id.removePrefix("photo-").toInt()) }
       SuccessResult(picture.asImage(), chain.request, DataSource.NETWORK)
@@ -105,6 +118,7 @@ internal class DemoServer {
       object : Dispatcher() {
         override fun dispatch(request: RecordedRequest): MockResponse {
           if (request.path.orEmpty().contains("/memories")) memoriesHold?.await()
+          hold?.await()
           running.incrementAndGet()
           try {
             return if (isDown) MockResponse().setResponseCode(502) else answer(request)

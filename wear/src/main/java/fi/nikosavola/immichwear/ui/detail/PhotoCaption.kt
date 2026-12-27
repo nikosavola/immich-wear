@@ -126,6 +126,7 @@ internal fun PhotoCaption(
   onToggleFavorite: () -> Unit,
   onShowDetails: () -> Unit,
   modifier: Modifier = Modifier,
+  showsPlace: Boolean = true,
 ) {
   AnimatedVisibility(visible = isVisible, enter = fadeIn(), exit = fadeOut(), modifier = modifier) {
     Column(
@@ -144,7 +145,7 @@ internal fun PhotoCaption(
       CaptionDate(formatTakenAt(LocalContext.current, asset.localDateTime))
       if (asset.type == AssetTypeEnum.VIDEO) {
         CaptionText(stringResource(R.string.asset_detail_video_unsupported))
-      } else {
+      } else if (showsPlace) {
         asset.exifInfo?.let(::formatLocation)?.let { CaptionText(it) }
       }
       Row(
