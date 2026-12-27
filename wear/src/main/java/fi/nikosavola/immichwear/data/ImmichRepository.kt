@@ -16,6 +16,9 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.nonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -33,6 +36,8 @@ internal const val TIMELINE_PAGE_SIZE = 30
  * One page of the recent-photos timeline. [nextPage] is null when there is nothing more to load.
  */
 data class TimelinePage(val items: List<AssetDto>, val nextPage: Int?)
+
+data class FavoriteUpdate(val assetId: String, val isFavorite: Boolean)
 
 /**
  * The single repository for Immich data: wraps [api] with settings-backed server address/identity.
@@ -67,6 +72,11 @@ class ImmichRepository(
   private val cacheLock = Mutex()
 
   private val favoriteChanges = ConcurrentHashMap<String, Boolean>()
+
+  private val mutableFavoriteUpdates = MutableSharedFlow<FavoriteUpdate>()
+
+  /** Every favorite that this app sets or removes, for lists that were fetched before. */
+  val favoriteUpdates: SharedFlow<FavoriteUpdate> = mutableFavoriteUpdates.asSharedFlow()
 
   /**
    * Validates [serverUrlInput] and [apiKey] with `GET /users/me` against a throwaway client before
@@ -213,7 +223,10 @@ class ImmichRepository(
 
   suspend fun setFavorite(assetId: String, isFavorite: Boolean): ImmichResult<Unit> {
     val result = configured { api.updateAsset(assetId, UpdateAssetRequest(isFavorite)) }
-    if (result is ImmichResult.Success) favoriteChanges[assetId] = isFavorite
+    if (result is ImmichResult.Success) {
+      favoriteChanges[assetId] = isFavorite
+      mutableFavoriteUpdates.emit(FavoriteUpdate(assetId, isFavorite))
+    }
     return result
   }
 

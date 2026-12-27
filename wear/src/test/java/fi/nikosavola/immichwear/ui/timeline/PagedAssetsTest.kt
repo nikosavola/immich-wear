@@ -1,11 +1,19 @@
 package fi.nikosavola.immichwear.ui.timeline
 
+import fi.nikosavola.immichwear.data.FavoriteUpdate
 import fi.nikosavola.immichwear.data.ImmichError
 import fi.nikosavola.immichwear.data.ImmichResult
 import fi.nikosavola.immichwear.data.TimelinePage
 import fi.nikosavola.immichwear.data.api.dto.AssetDto
 import fi.nikosavola.immichwear.data.api.dto.AssetTypeEnum
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -17,7 +25,12 @@ private fun asset(id: String) =
     localDateTime = "2026-01-01T00:00:00Z",
   )
 
+private const val PAGE_SIZE = 2
+
+@OptIn(ExperimentalCoroutinesApi::class)
 class PagedAssetsTest {
+  @After fun tearDown() = Dispatchers.resetMain()
+
   @Test
   fun `a page overlapping the previous one does not produce duplicate items`() = runTest {
     // A page fetched by number over a live, newest-first list can re-return items already seen
@@ -69,4 +82,37 @@ class PagedAssetsTest {
       state,
     )
   }
+
+  @Test
+  fun `a photo leaves the favorites once it is no favorite, and none of the later ones is skipped`() =
+    runTest(UnconfinedTestDispatcher()) {
+      Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+      val updates = MutableSharedFlow<FavoriteUpdate>()
+      var favorites = List(5) { asset("a$it") }
+      val viewModel =
+        PagedAssetsViewModel(
+          fetch = { page ->
+            val from = ((page ?: 1) - 1) * PAGE_SIZE
+            val next = (page ?: 1) + 1
+            val items = favorites.drop(from).take(PAGE_SIZE)
+            ImmichResult.Success(
+              TimelinePage(items, next.takeIf { from + PAGE_SIZE < favorites.size }),
+            )
+          },
+          favoriteUpdates = updates,
+        )
+
+      fun shown() = (viewModel.uiState.value as TimelineUiState.Loaded).items.map { it.id }
+      assertEquals(listOf("a0", "a1"), shown())
+
+      updates.emit(FavoriteUpdate("a0", isFavorite = false))
+      assertEquals(listOf("a1"), shown())
+      updates.emit(FavoriteUpdate("a0", isFavorite = true))
+      assertEquals(listOf("a0", "a1"), shown())
+
+      updates.emit(FavoriteUpdate("a0", isFavorite = false))
+      favorites = favorites.drop(1)
+      viewModel.loadMore()
+      assertEquals(listOf("a1", "a2", "a3", "a4"), shown())
+    }
 }

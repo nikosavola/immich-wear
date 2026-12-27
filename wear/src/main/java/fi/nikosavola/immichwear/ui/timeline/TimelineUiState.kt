@@ -8,7 +8,10 @@ sealed interface TimelineUiState {
 
   data class Error(val error: ImmichError) : TimelineUiState
 
-  /** [nextPage] is null once the last page has been loaded. */
+  /**
+   * [nextPage] is null once the last page has been loaded. [haveMovedUp] is true when photos left
+   * the list since its last page was fetched, see [fetchNextPage].
+   */
   data class Loaded(
     val items: List<AssetDto>,
     val nextPage: Int?,
@@ -17,5 +20,6 @@ sealed interface TimelineUiState {
     // fetch - see ImmichResult.Success.fromCache.
     val isFromCache: Boolean = false,
     val loadMoreFailed: Boolean = false,
+    val haveMovedUp: Boolean = false,
   ) : TimelineUiState
 }

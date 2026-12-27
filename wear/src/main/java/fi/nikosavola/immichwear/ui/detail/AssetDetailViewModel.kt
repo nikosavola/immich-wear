@@ -7,7 +7,9 @@ import fi.nikosavola.immichwear.data.ImmichRepository
 import fi.nikosavola.immichwear.data.ImmichResult
 import fi.nikosavola.immichwear.data.TimelinePage
 import fi.nikosavola.immichwear.data.api.dto.AssetDto
+import fi.nikosavola.immichwear.ui.timeline.FIRST_PAGE
 import fi.nikosavola.immichwear.ui.timeline.TimelineUiState
+import fi.nikosavola.immichwear.ui.timeline.fetchNextPage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -20,8 +22,6 @@ import kotlinx.coroutines.nonCancellable
 
 // How many photos before the last loaded one the next page is requested.
 private const val LOAD_MORE_DISTANCE = 6
-
-private const val FIRST_PAGE = 1
 
 // Not the name of the route's own argument, which the saved state starts with.
 private const val SETTLED_ID_KEY = "settledId"
@@ -43,7 +43,7 @@ class AssetDetailViewModel(
   private val toggledIds = mutableSetOf<String>()
   private val detailedIds = mutableSetOf<String>()
   private var detailsJob: Job? = null
-  private var hasRemovedFavorite = false
+  private var haveMovedUp = shown?.haveMovedUp == true
 
   init {
     load()
@@ -140,22 +140,11 @@ class AssetDetailViewModel(
     val state = mutableUiState.value
     if (state is AssetDetailUiState.Loaded && state.nextPage != null && !state.isLoadingMore) {
       updateLoaded { it.copy(isLoadingMore = true, loadMoreFailed = false) }
-      val result = fetchNext(state.nextPage)
+      val hadMovedUp = haveMovedUp
+      haveMovedUp = false
+      val result = fetchNextPage(state.nextPage, hadMovedUp, fetchPage)
+      if (hadMovedUp && result is ImmichResult.Failure) haveMovedUp = true
       updateLoaded { it.withNextPage(result) }
-    }
-  }
-
-  // Photos taken out of the favorites move the later ones up, some onto the page before the next.
-  private suspend fun fetchNext(page: Int): ImmichResult<TimelinePage> {
-    if (!hasRemovedFavorite || page == FIRST_PAGE) return fetchPage(page)
-    hasRemovedFavorite = false
-    val moved = fetchPage(page - 1)
-    val next = if (moved is ImmichResult.Success) fetchPage(page) else moved
-    hasRemovedFavorite = hasRemovedFavorite || next is ImmichResult.Failure
-    return if (moved is ImmichResult.Success && next is ImmichResult.Success) {
-      ImmichResult.Success(next.value.copy(items = moved.value.items + next.value.items))
-    } else {
-      next
     }
   }
 
@@ -212,7 +201,7 @@ class AssetDetailViewModel(
       val succeeded = result is ImmichResult.Success
       if (succeeded) {
         toggledIds.add(asset.id)
-        hasRemovedFavorite = hasRemovedFavorite || !newValue
+        haveMovedUp = haveMovedUp || !newValue
       }
       updateLoaded { it.withFavorite(asset.id, newValue.takeIf { succeeded }) }
     }
