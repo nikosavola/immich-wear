@@ -1,0 +1,4 @@
+- Says at once when the sign-in can't be sent to the watch
+- Waits longer for a watch on a slow server
+- Explains each field of the form, and which permissions the API key needs
+- New look with Material 3 Expressive
