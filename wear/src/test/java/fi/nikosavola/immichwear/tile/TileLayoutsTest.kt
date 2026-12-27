@@ -8,7 +8,6 @@ import androidx.wear.protolayout.ModifiersBuilders
 import fi.nikosavola.immichwear.ui.MainActivity
 import fi.nikosavola.immichwear.ui.navigation.ImmichRoutes
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,13 +66,5 @@ class TileLayoutsTest {
 
     val text = box.contents.single() as LayoutElementBuilders.Text
     assertEquals(MESSAGE_MAX_LINES, text.maxLines?.value)
-  }
-
-  @Test
-  fun `photoLayout never carries a startDestination extra`() {
-    val element = photoLayout(context, "photo:asset-1", "a photo")
-
-    val activity = androidActivityOf(element)
-    assertNull(activity.keyToExtraMapping[ImmichRoutes.EXTRA_START_DESTINATION])
   }
 }

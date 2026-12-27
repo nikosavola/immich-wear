@@ -9,8 +9,7 @@ object ImmichRoutes {
   const val HOME = "home"
   const val SETTINGS = "settings"
 
-  // Intent extra key MainActivity reads to override its NavHost start destination - used by the
-  // tile's signed-out state to open straight to Settings instead of Home. See TileLayouts.kt.
+  // The intent extra that says where a tap on the tile leads. See TileLayouts.kt.
   const val EXTRA_START_DESTINATION = "start_destination"
   const val TIMELINE = "timeline"
   const val FAVORITES = "favorites"
@@ -25,6 +24,7 @@ object ImmichRoutes {
   const val SOURCE_FAVORITES = "favorites"
   const val SOURCE_MEMORY = "memory"
   private const val SOURCE_ALBUM_PREFIX = "album:"
+  private val TILE_PHOTO = Regex("assetDetail/($SOURCE_FAVORITES|$SOURCE_TIMELINE)/[A-Za-z0-9-]+")
 
   fun assetDetailFromTimeline(assetId: String) = assetDetail(SOURCE_TIMELINE, assetId)
 
@@ -42,6 +42,11 @@ object ImmichRoutes {
     source.takeIf { it.startsWith(SOURCE_ALBUM_PREFIX) }?.removePrefix(SOURCE_ALBUM_PREFIX)
 
   fun albumDetail(albumId: String, name: String) = "albumDetail/$albumId?name=${Uri.encode(name)}"
+
+  /**
+   * The route in [extra], or null for one that the tile doesn't send, as any app can start this.
+   */
+  fun fromTile(extra: String?): String? = extra?.takeIf { it == SETTINGS || TILE_PHOTO.matches(it) }
 
   private fun assetDetail(source: String, assetId: String) = "assetDetail/$source/$assetId"
 }

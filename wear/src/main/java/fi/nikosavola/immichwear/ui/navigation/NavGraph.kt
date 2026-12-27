@@ -1,6 +1,7 @@
 package fi.nikosavola.immichwear.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.createSavedStateHandle
@@ -46,9 +47,23 @@ fun ImmichNavHost(
   appContainer: AppContainer,
   navController: NavHostController = rememberSwipeDismissableNavController(),
   startDestination: String = ImmichRoutes.HOME,
+  requestedRoute: String? = null,
+  onRequestDone: () -> Unit = {},
 ) {
   // What the viewer pages through. Not saved: after the process was recreated it fetches the list.
   val shownPhotos = remember { ShownPhotos() }
+  // Runs after the first composition, which gives the controller its graph.
+  LaunchedEffect(requestedRoute) {
+    if (requestedRoute != null) {
+      // The photo can also be in the list that was open, which is another one than the tile's.
+      shownPhotos.list = null
+      navController.navigate(requestedRoute) {
+        popUpTo(ImmichRoutes.HOME)
+        launchSingleTop = true
+      }
+      onRequestDone()
+    }
+  }
   PinchHost {
     AppScaffold {
       SwipeDismissableNavHost(navController = navController, startDestination = startDestination) {

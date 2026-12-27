@@ -162,7 +162,17 @@ class ImmichTileService : TileService() {
       else -> {
         val resourceId = "$PHOTO_RESOURCE_ID_PREFIX${asset.id}"
         tile(
-          photoLayout(this, resourceId, description = photoName(this, asset)),
+          photoLayout(
+            this,
+            resourceId,
+            description = photoName(this, asset),
+            startDestination =
+              if (asset.isFavorite) {
+                ImmichRoutes.assetDetailFromFavorites(asset.id)
+              } else {
+                ImmichRoutes.assetDetailFromTimeline(asset.id)
+              },
+          ),
           resourcesVersion = resourceId,
         )
       }
