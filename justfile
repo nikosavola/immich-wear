@@ -43,7 +43,7 @@ test flavor='direct':
 sweep:
     # A frame left by a screen that is gone would be mistaken for a current one.
     rm -rf wear/build/screen-sweep wear/build/journeys
-    {{ gradle }} :wear:testDirectDebugUnitTest --tests '*WatchTasksTest'
+    {{ gradle }} :wear:testDirectDebugUnitTest --tests '*TasksTest'
     @echo "Task, taps, swipes:" && sort -u wear/build/journeys/*/costs.csv
     @echo "Frames: wear/build/screen-sweep/, storyboards: wear/build/journeys/"
 

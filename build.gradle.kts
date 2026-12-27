@@ -66,6 +66,8 @@ subprojects {
 
   // The default only names the exception, which hides what a screen sweep found from the CI log.
   tasks.withType<Test>().configureEach {
+    // One for each watch size in WatchTasksTest, which takes nearly all the time.
+    maxParallelForks = 3
     testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
   }
 

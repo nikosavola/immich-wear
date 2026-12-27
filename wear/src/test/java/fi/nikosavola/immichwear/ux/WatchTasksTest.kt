@@ -33,7 +33,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
-import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -50,11 +50,21 @@ private const val DOUBLE_TAP_MILLIS = 1_000L
 private const val TO_THE_TOP = 3
 private const val LOW_ON_SCREEN = 0.9f
 
+private const val SMALL_WATCH = "w192dp-h192dp-small-notlong-round-watch-xhdpi"
+private const val LARGE_WATCH = "w227dp-h227dp-small-notlong-round-watch-xhdpi"
+
+// A class for each size, because Gradle runs classes side by side.
+class SmallWatchTasksTest : WatchTasksTest(SMALL_WATCH, font = 1f)
+
+class LargeTextTasksTest : WatchTasksTest(SMALL_WATCH, font = 1.3f)
+
+class LargeWatchTasksTest : WatchTasksTest(LARGE_WATCH, font = 1f)
+
 /** Does what people open the app for, and keeps a storyboard and the cost of each task. */
-@RunWith(ParameterizedRobolectricTestRunner::class)
+@RunWith(RobolectricTestRunner::class)
 @Config(application = TestImmichApp::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class WatchTasksTest(private val screen: String, private val font: Float) {
+abstract class WatchTasksTest(private val screen: String, private val font: Float) {
   private lateinit var server: DemoServer
 
   // The size and the account have to be set before the activity starts.
@@ -617,16 +627,5 @@ class WatchTasksTest(private val screen: String, private val font: Float) {
     journey.tap(Regex("Sign out"))
     settle()
     assertTrue(rule.pinchActions().isEmpty())
-  }
-
-  companion object {
-    @JvmStatic
-    @ParameterizedRobolectricTestRunner.Parameters(name = "{0}, font {1}")
-    fun sizes() =
-      listOf(
-        arrayOf<Any>("w192dp-h192dp-small-notlong-round-watch-xhdpi", 1f),
-        arrayOf<Any>("w192dp-h192dp-small-notlong-round-watch-xhdpi", 1.3f),
-        arrayOf<Any>("w227dp-h227dp-small-notlong-round-watch-xhdpi", 1f),
-      )
   }
 }
