@@ -1,5 +1,6 @@
 package fi.nikosavola.immichwear.ui.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -48,6 +51,7 @@ import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import fi.nikosavola.immichwear.BuildConfig
 import fi.nikosavola.immichwear.R
+import fi.nikosavola.immichwear.ui.LoadingIndicator
 import fi.nikosavola.immichwear.ui.breakable
 import fi.nikosavola.immichwear.ui.errorMessage
 
@@ -109,10 +113,11 @@ fun SettingsScreen(
       ListHeader { Text(text = stringResource(R.string.settings_title)) }
       when (val state = uiState) {
         is SettingsUiState.Loading -> {
-          Text(text = stringResource(R.string.loading))
+          LoadingIndicator()
         }
         is SettingsUiState.Connecting -> {
-          Text(text = stringResource(R.string.settings_connecting))
+          LoadingIndicator()
+          StatusText(R.string.settings_connecting)
         }
         is SettingsUiState.ConnectResult -> {
           ConnectResultContent(success = state.success)
@@ -207,15 +212,18 @@ private fun ConnectResultContent(success: Boolean) {
       tint = if (success) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
       modifier = Modifier.size(RESULT_ICON_SIZE),
     )
-    Text(
-      text =
-        stringResource(
-          if (success) R.string.settings_connect_success else R.string.settings_connect_failed,
-        ),
-      style = MaterialTheme.typography.titleMedium,
-      textAlign = TextAlign.Center,
-    )
+    StatusText(if (success) R.string.settings_connect_success else R.string.settings_connect_failed)
   }
+}
+
+@Composable
+private fun StatusText(@StringRes text: Int) {
+  Text(
+    text = stringResource(text),
+    style = MaterialTheme.typography.titleMedium,
+    textAlign = TextAlign.Center,
+    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+  )
 }
 
 @Composable
@@ -233,7 +241,10 @@ private fun SignedOutContent(
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.error,
       textAlign = TextAlign.Center,
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+      modifier =
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).semantics {
+          liveRegion = LiveRegionMode.Polite
+        },
     )
   }
 

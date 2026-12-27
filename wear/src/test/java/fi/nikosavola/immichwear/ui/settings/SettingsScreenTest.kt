@@ -2,6 +2,10 @@ package fi.nikosavola.immichwear.ui.settings
 
 import android.content.Context
 import androidx.annotation.StringRes
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher.Companion.expectValue
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -81,6 +85,13 @@ class SettingsScreenTest {
     }
   }
 
+  // Tapping Connect replaces the button that a screen reader was on.
+  private fun assertIsSpoken(@StringRes status: Int) {
+    composeRule
+      .onNodeWithText(string(status))
+      .assert(expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+  }
+
   // The screen has exactly two text-input fields: server URL first, then API key.
   private fun typeServerUrlAndApiKey(serverUrl: String, apiKey: String) {
     val fields = composeRule.onAllNodes(hasSetTextAction())
@@ -151,7 +162,9 @@ class SettingsScreenTest {
     composeRule.onNodeWithText(string(R.string.settings_connect_button)).performClick()
 
     waitForText(string(R.string.settings_connect_failed))
+    assertIsSpoken(R.string.settings_connect_failed)
     waitForText(string(R.string.error_unauthorized))
+    assertIsSpoken(R.string.error_unauthorized)
     // The fields keep their text through the Connecting to SignedOut(error) transition, so a
     // rejected attempt does not force a full retype.
     composeRule.onAllNodes(hasSetTextAction())[0].assertTextContains(serverUrl)
