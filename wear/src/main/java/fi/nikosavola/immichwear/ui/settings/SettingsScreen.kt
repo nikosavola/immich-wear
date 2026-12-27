@@ -1,5 +1,6 @@
 package fi.nikosavola.immichwear.ui.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
@@ -28,7 +30,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -36,6 +40,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -117,6 +122,7 @@ fun SettingsScreen(
     Column(
       modifier =
         Modifier.fillMaxSize()
+          .backClosesKeyboard()
           .verticalScroll(scrollState)
           .padding(contentPadding)
           .padding(bottom = LAST_ROW_CLEARANCE),
@@ -151,6 +157,15 @@ fun SettingsScreen(
       }
     }
   }
+}
+
+// Otherwise closing the keyboard also leaves the screen, and what was typed is gone.
+@Composable
+private fun Modifier.backClosesKeyboard(): Modifier {
+  val focus = LocalFocusManager.current
+  var typing by remember { mutableStateOf(false) }
+  BackHandler(enabled = typing) { focus.clearFocus() }
+  return onFocusChanged { typing = it.hasFocus }
 }
 
 @Composable
@@ -282,6 +297,9 @@ private fun SignedOutContent(
 
   // The fields below only exist in the "direct" build flavor - see SUPPORTS_DIRECT_WATCH_LOGIN.
   if (supportsDirectLogin) {
+    val isFilledIn = serverUrlInput.text.isNotBlank() && apiKeyInput.text.isNotBlank()
+    val connect = { onConnect(serverUrlInput.text.toString(), apiKeyInput.text.toString()) }
+
     LabeledSettingsField(
       label = stringResource(R.string.settings_server_url_label),
       state = serverUrlInput,
@@ -291,12 +309,13 @@ private fun SignedOutContent(
       label = stringResource(R.string.settings_api_key_label),
       state = apiKeyInput,
       isPassword = true,
+      onDone = { closeKeyboard -> if (isFilledIn) connect() else closeKeyboard() },
     )
 
     Button(
-      onClick = { onConnect(serverUrlInput.text.toString(), apiKeyInput.text.toString()) },
+      onClick = connect,
       modifier = Modifier.fillMaxWidth(),
-      enabled = serverUrlInput.text.isNotBlank() && apiKeyInput.text.isNotBlank(),
+      enabled = isFilledIn,
     ) {
       Text(text = stringResource(R.string.settings_connect_button))
     }
@@ -313,6 +332,7 @@ private fun LabeledSettingsField(
   label: String,
   state: TextFieldState,
   isPassword: Boolean = false,
+  onDone: KeyboardActionHandler? = null,
 ) {
   Column(
     modifier = Modifier.fillMaxWidth().padding(horizontal = FIELD_HORIZONTAL_PADDING),
@@ -344,14 +364,31 @@ private fun LabeledSettingsField(
         MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface)
       val cursorBrush = SolidColor(MaterialTheme.colorScheme.primary)
       if (isPassword) {
-        BasicSecureTextField(state, fieldModifier, textStyle = textStyle, cursorBrush = cursorBrush)
+        BasicSecureTextField(
+          state = state,
+          modifier = fieldModifier,
+          textStyle = textStyle,
+          keyboardOptions =
+            KeyboardOptions(
+              autoCorrectEnabled = false,
+              keyboardType = KeyboardType.Password,
+              imeAction = ImeAction.Done,
+            ),
+          onKeyboardAction = onDone,
+          cursorBrush = cursorBrush,
+        )
       } else {
         BasicTextField(
           state = state,
           modifier = fieldModifier,
           textStyle = textStyle,
           keyboardOptions =
-            KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+            KeyboardOptions(
+              autoCorrectEnabled = false,
+              keyboardType = KeyboardType.Uri,
+              // Not Next: Gboard for Wear OS carries the word it was at over into the next field.
+              imeAction = ImeAction.Done,
+            ),
           lineLimits = TextFieldLineLimits.SingleLine,
           cursorBrush = cursorBrush,
         )
