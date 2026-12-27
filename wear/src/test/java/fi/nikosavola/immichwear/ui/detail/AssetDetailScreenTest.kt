@@ -109,8 +109,8 @@ class AssetDetailScreenTest {
     composeRule.onNodeWithText(string(R.string.photo_add_favorite)).performClick()
 
     composeRule.waitForText(string(R.string.photo_remove_favorite))
-    immich.server.takeRequest() // GET /assets/a1
-    val putRequest = immich.server.takeRequest()
+    immich.takeRequest() // GET /assets/a1
+    val putRequest = immich.takeRequest()
     assertEquals("PUT", putRequest.method)
     assertEquals("""{"isFavorite":true}""", putRequest.body.readUtf8())
   }
@@ -388,7 +388,7 @@ class AssetDetailScreenTest {
     composeRule.onNodeWithContentDescription(string(R.string.photo_add_favorite)).performClick()
     composeRule.waitForIdle()
 
-    val favorite = generateSequence { immich.server.takeRequest() }.first { it.method == "PUT" }
+    val favorite = generateSequence { immich.takeRequest() }.first { it.method == "PUT" }
     assertEquals("/api/assets/a2", favorite.path)
   }
 

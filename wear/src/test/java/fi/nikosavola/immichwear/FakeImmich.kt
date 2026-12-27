@@ -7,8 +7,10 @@ import fi.nikosavola.immichwear.data.FileAssetCache
 import fi.nikosavola.immichwear.data.ImmichRepository
 import fi.nikosavola.immichwear.data.SettingsStore
 import fi.nikosavola.immichwear.data.api.createImmichClients
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import org.junit.rules.ExternalResource
 import org.junit.rules.TemporaryFolder
 
@@ -59,6 +61,12 @@ internal class FakeImmich : ExternalResource() {
     val clients = createImmichClients(settingsStore.apiKeySupplier, settingsStore.serverUrlSupplier)
     return ImmichRepository(clients.api, settingsStore, cache, onAccountGone = onAccountGone)
   }
+
+  /**
+   * The next request that was sent. Fails when none comes, where the server's own waits forever.
+   */
+  fun takeRequest(): RecordedRequest =
+    checkNotNull(server.takeRequest(WAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS)) { "No request came" }
 
   /** Signs in without asking the server. */
   fun connect(apiKey: String = API_KEY) = runBlocking { settingsStore.save(url, apiKey) }

@@ -39,6 +39,6 @@ class FavoritesScreenTest {
     }
 
     composeRule.waitForText(string(R.string.favorites_empty))
-    assertEquals(true, immich.server.takeRequest().body.readUtf8().contains("\"isFavorite\":true"))
+    assertEquals(true, immich.takeRequest().body.readUtf8().contains("\"isFavorite\":true"))
   }
 }
