@@ -5,6 +5,7 @@ import android.text.format.DateUtils
 import fi.nikosavola.immichwear.data.api.dto.AssetDto
 import fi.nikosavola.immichwear.data.api.dto.ExifInfoDto
 import fi.nikosavola.immichwear.ui.breakable
+import fi.nikosavola.immichwear.ui.unbreakable
 import java.time.LocalDateTime
 import java.time.Year
 import java.time.ZoneOffset
@@ -20,7 +21,8 @@ internal fun photoFacts(asset: AssetDto): List<String> {
       .ifBlank { null }
   return listOfNotNull(
     formatCamera(exif),
-    exif.lensModel,
+    // Only the aperture in it, which would break after its slash.
+    exif.lensModel?.replace("f/", unbreakable("f/")),
     formatCameraSettings(exif),
     size,
     breakable(asset.originalFileName),
@@ -30,7 +32,7 @@ internal fun photoFacts(asset: AssetDto): List<String> {
 private fun formatDimensions(exif: ExifInfoDto): String? {
   val width = exif.exifImageWidth
   val height = exif.exifImageHeight
-  return if (width != null && height != null) "$width × $height" else null
+  return if (width != null && height != null) unbreakable("$width × $height") else null
 }
 
 private fun formatCamera(exif: ExifInfoDto): String? =
@@ -40,8 +42,8 @@ private fun formatCameraSettings(exif: ExifInfoDto): String? {
   val parts =
     listOfNotNull(
       exif.fNumber?.let { "f/%.1f".format(it) },
-      exif.exposureTime?.let { "${it}s" },
-      exif.iso?.let { "ISO $it" },
+      exif.exposureTime?.let { unbreakable("${it}s") },
+      exif.iso?.let { unbreakable("ISO $it") },
       exif.focalLength?.let { "%.0fmm".format(it) },
     )
   return parts.joinToString(" · ").ifBlank { null }
@@ -55,7 +57,7 @@ private const val BYTES_PER_KB = 1024.0
 private fun formatFileSize(bytes: Long): String {
   val kb = bytes / BYTES_PER_KB
   val mb = kb / BYTES_PER_KB
-  return if (mb >= 1) "%.1f MB".format(mb) else "%.0f KB".format(kb)
+  return unbreakable(if (mb >= 1) "%.1f MB".format(mb) else "%.0f KB".format(kb))
 }
 
 private const val LOCAL_DATE_TIME_LENGTH = "2026-01-01T00:00:00".length
