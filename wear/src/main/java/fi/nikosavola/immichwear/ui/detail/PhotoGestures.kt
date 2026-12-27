@@ -18,7 +18,12 @@ import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.center
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toOffset
+import androidx.compose.ui.unit.toSize
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -42,17 +47,35 @@ internal class PhotoMotion {
   var reveal by mutableFloatStateOf(0f)
     private set
 
+  /** The size of the screen, which a zoomed photo covers. */
+  var size = IntSize.Zero
+
   val isZoomed: Boolean
     get() = zoom > MIN_ZOOM
 
   val transformableState = TransformableState { _, zoomChange, panChange, _ ->
     zoom = (zoom * zoomChange).coerceIn(MIN_ZOOM, MAX_ZOOM)
-    offset = if (isZoomed) offset + panChange else Offset.Zero
+    moveTo(offset + panChange)
   }
 
-  suspend fun toggleZoom() {
-    animate(zoom, if (isZoomed) MIN_ZOOM else DOUBLE_TAP_ZOOM) { value, _ -> zoom = value }
-    if (!isZoomed) offset = Offset.Zero
+  /** Zooms in on what is [at] this place, or out again. */
+  suspend fun toggleZoom(at: Offset) {
+    val fromCenter = at - size.center.toOffset()
+    val target = if (isZoomed) MIN_ZOOM else DOUBLE_TAP_ZOOM
+    animate(zoom, target) { value, _ ->
+      zoom = value
+      moveTo(if (target > MIN_ZOOM) fromCenter * (MIN_ZOOM - value) else offset)
+    }
+  }
+
+  // No further than to the photo's edges.
+  private fun moveTo(target: Offset) {
+    val room = size.toSize() * ((zoom - MIN_ZOOM) / 2)
+    offset =
+      Offset(
+        target.x.coerceIn(-room.width, room.width),
+        target.y.coerceIn(-room.height, room.height),
+      )
   }
 
   fun dragDetails(change: Float) {
@@ -89,26 +112,29 @@ internal fun Modifier.photoGestures(
   coroutineScope: CoroutineScope,
   onShowDetails: () -> Unit,
 ): Modifier =
-  // canPan false while unzoomed means a single-finger drag isn't consumed here at all, letting the
-  // drag to the details below (or VerticalPager, for a vertical one) claim it instead. Two-finger
-  // pinch-zoom is unaffected by canPan.
-  transformable(state = motion.transformableState, canPan = { motion.isZoomed })
-    .pointerInput(motion) {
-      awaitEachGesture {
-        if (trackPhotoGesture(motion) == PhotoGestureMode.HORIZONTAL_REVEAL) {
-          coroutineScope.launch { if (motion.settleDetails()) onShowDetails() }
-        }
+// canPan false while unzoomed means a single-finger drag isn't consumed here at all, letting the
+// drag to the details below (or VerticalPager, for a vertical one) claim it instead. Two-finger
+// pinch-zoom is unaffected by canPan.
+onSizeChanged {
+  motion.size = it
+}
+  .transformable(state = motion.transformableState, canPan = { motion.isZoomed })
+  .pointerInput(motion) {
+    awaitEachGesture {
+      if (trackPhotoGesture(motion) == PhotoGestureMode.HORIZONTAL_REVEAL) {
+        coroutineScope.launch { if (motion.settleDetails()) onShowDetails() }
       }
     }
-    .pointerInput(motion) {
-      detectTapGestures(
-        onTap = { captionState.toggle() },
-        onDoubleTap = {
-          captionState.hide()
-          coroutineScope.launch { motion.toggleZoom() }
-        },
-      )
-    }
+  }
+  .pointerInput(motion) {
+    detectTapGestures(
+      onTap = { captionState.toggle() },
+      onDoubleTap = {
+        captionState.hide()
+        coroutineScope.launch { motion.toggleZoom(at = it) }
+      },
+    )
+  }
 
 // Tracks a single gesture from first touch to all-fingers-up, to pick out a leftward-horizontal
 // drag once it clears a small deadzone. The details follow the finger from there on.
