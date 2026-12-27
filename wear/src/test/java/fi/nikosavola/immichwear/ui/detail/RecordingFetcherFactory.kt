@@ -9,6 +9,7 @@ import coil3.fetch.FetchResult
 import coil3.fetch.Fetcher
 import coil3.fetch.ImageFetchResult
 import coil3.request.Options
+import coil3.size.isOriginal
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CompletableDeferred
@@ -19,6 +20,9 @@ import kotlinx.coroutines.CompletableDeferred
  */
 internal class RecordingFetcherFactory : Fetcher.Factory<Uri> {
   val urls = CopyOnWriteArrayList<String>()
+
+  /** Of the [urls], those asked for in the size that the server has. */
+  val originalSizes = CopyOnWriteArrayList<String>()
   val gates = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
 
   override fun create(data: Uri, options: Options, imageLoader: ImageLoader): Fetcher {
@@ -26,10 +30,11 @@ internal class RecordingFetcherFactory : Fetcher.Factory<Uri> {
     return object : Fetcher {
       override suspend fun fetch(): FetchResult {
         urls.add(url)
+        if (options.size.isOriginal) originalSizes.add(url)
         gates[url]?.await()
         return ImageFetchResult(
           image = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).asImage(),
-          isSampled = false,
+          isSampled = !options.size.isOriginal,
           dataSource = DataSource.NETWORK,
         )
       }

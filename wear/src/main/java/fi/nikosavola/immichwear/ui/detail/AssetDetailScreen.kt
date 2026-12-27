@@ -282,6 +282,7 @@ private fun ZoomableAssetPhoto(
     AssetPhoto(
       asset = asset,
       showsPlayBadge = !captionState.isVisible,
+      isZoomed = isZoomed,
       loading = loading,
       onPreviewLoaded = onPreviewLoaded,
       modifier =
@@ -360,13 +361,18 @@ private fun BoxScope.AssetPhoto(
   modifier: Modifier = Modifier,
   // The caption says it in words, and reaches up here with large text.
   showsPlayBadge: Boolean = true,
+  isZoomed: Boolean = false,
   loading: PhotoLoading = remember(asset.id) { PhotoLoading() },
   onPreviewLoaded: () -> Unit = {},
 ) {
   val context = LocalPlatformContext.current
+  val request =
+    remember(asset.id, isZoomed) {
+      if (isZoomed) zoomedPreviewRequest(context, asset.id) else previewRequest(context, asset.id)
+    }
   key(loading.attempts) {
     AsyncImage(
-      model = remember(asset.id) { previewRequest(context, asset.id) },
+      model = request,
       onLoading = { loading.state = it },
       onSuccess = {
         loading.state = it
