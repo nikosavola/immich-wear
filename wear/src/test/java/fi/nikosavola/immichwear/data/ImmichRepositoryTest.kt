@@ -65,7 +65,7 @@ class ImmichRepositoryTest {
     val result = immich.repository.connect(immich.url, API_KEY)
 
     assertTrue(result is ImmichResult.Success)
-    val recorded = immich.server.takeRequest()
+    val recorded = immich.takeRequest()
     assertEquals("/api/users/me", recorded.path)
     assertEquals(API_KEY, recorded.getHeader("x-api-key"))
 
@@ -117,7 +117,7 @@ class ImmichRepositoryTest {
 
     immich.repository.connect(immich.url, "$API_KEY\n")
 
-    assertEquals(API_KEY, immich.server.takeRequest().getHeader("x-api-key"))
+    assertEquals(API_KEY, immich.takeRequest().getHeader("x-api-key"))
     assertEquals(API_KEY, immich.settingsStore.currentSettings().apiKey)
   }
 
@@ -166,7 +166,7 @@ class ImmichRepositoryTest {
   fun `timeline posts the page size and order, and parses nextPage as an int`() = runTest {
     immich.server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
     immich.repository.connect(immich.url, API_KEY)
-    immich.server.takeRequest() // the immich.connect() request; not under test here.
+    immich.takeRequest() // the immich.connect() request; not under test here.
     immich.server.enqueue(
       MockResponse()
         .setBody(
@@ -182,7 +182,7 @@ class ImmichRepositoryTest {
     assertEquals(1, page.items.size)
     assertEquals("a1", page.items[0].id)
     assertEquals(2, page.nextPage)
-    assertEquals("/api/search/metadata", immich.server.takeRequest().path)
+    assertEquals("/api/search/metadata", immich.takeRequest().path)
   }
 
   @Test
@@ -202,7 +202,7 @@ class ImmichRepositoryTest {
   fun `asset fetches by id`() = runTest {
     immich.server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
     immich.repository.connect(immich.url, API_KEY)
-    immich.server.takeRequest()
+    immich.takeRequest()
     immich.server.enqueue(
       MockResponse()
         .setBody(
@@ -215,20 +215,20 @@ class ImmichRepositoryTest {
 
     assertTrue(result is ImmichResult.Success)
     assertEquals("a1", (result as ImmichResult.Success).value.id)
-    assertEquals("/api/assets/a1", immich.server.takeRequest().path)
+    assertEquals("/api/assets/a1", immich.takeRequest().path)
   }
 
   @Test
   fun `setFavorite PUTs isFavorite to the asset endpoint`() = runTest {
     immich.server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
     immich.repository.connect(immich.url, API_KEY)
-    immich.server.takeRequest()
+    immich.takeRequest()
     immich.server.enqueue(MockResponse().setBody(""))
 
     val result = immich.repository.setFavorite("a1", true)
 
     assertTrue(result is ImmichResult.Success)
-    val recorded = immich.server.takeRequest()
+    val recorded = immich.takeRequest()
     assertEquals("PUT", recorded.method)
     assertEquals("/api/assets/a1", recorded.path)
     assertEquals("""{"isFavorite":true}""", recorded.body.readUtf8())
@@ -238,7 +238,7 @@ class ImmichRepositoryTest {
   fun `albums fetches the list`() = runTest {
     immich.server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
     immich.repository.connect(immich.url, API_KEY)
-    immich.server.takeRequest()
+    immich.takeRequest()
     immich.server.enqueue(
       MockResponse().setBody("""[{"id": "al1", "albumName": "Vacation", "assetCount": 3}]"""),
     )
@@ -249,19 +249,19 @@ class ImmichRepositoryTest {
     val albums = (result as ImmichResult.Success).value
     assertEquals(1, albums.size)
     assertEquals("al1", albums[0].id)
-    assertEquals("/api/albums", immich.server.takeRequest().path)
+    assertEquals("/api/albums", immich.takeRequest().path)
   }
 
   @Test
   fun `albumAssets scopes the search to the given album id`() = runTest {
     immich.server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
     immich.repository.connect(immich.url, API_KEY)
-    immich.server.takeRequest()
+    immich.takeRequest()
     immich.server.enqueue(MockResponse().setBody("""{"assets": {"items": [], "nextPage": null}}"""))
 
     immich.repository.albumAssets("al1")
 
-    val recorded = immich.server.takeRequest()
+    val recorded = immich.takeRequest()
     assertEquals("/api/search/metadata", recorded.path)
     assertEquals("""{"size":30,"order":"desc","albumIds":["al1"]}""", recorded.body.readUtf8())
   }
@@ -283,7 +283,7 @@ class ImmichRepositoryTest {
 
     assertEquals(
       """{"size":30,"order":"desc","page":2,"takenBefore":"2024-06-03T21:00:00Z"}""",
-      immich.server.takeRequest().body.readUtf8(),
+      immich.takeRequest().body.readUtf8(),
     )
   }
 
@@ -291,12 +291,12 @@ class ImmichRepositoryTest {
   fun `favorites scopes the search to isFavorite`() = runTest {
     immich.server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
     immich.repository.connect(immich.url, API_KEY)
-    immich.server.takeRequest()
+    immich.takeRequest()
     immich.server.enqueue(MockResponse().setBody("""{"assets": {"items": [], "nextPage": null}}"""))
 
     immich.repository.favorites()
 
-    val recorded = immich.server.takeRequest()
+    val recorded = immich.takeRequest()
     assertEquals("/api/search/metadata", recorded.path)
     assertEquals("""{"size":30,"order":"desc","isFavorite":true}""", recorded.body.readUtf8())
   }
@@ -305,7 +305,7 @@ class ImmichRepositoryTest {
   fun `assetStatistics parses the photo and video counts`() = runTest {
     immich.server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
     immich.repository.connect(immich.url, API_KEY)
-    immich.server.takeRequest()
+    immich.takeRequest()
     immich.server.enqueue(MockResponse().setBody("""{"total": 42, "images": 30, "videos": 12}"""))
 
     val result = immich.repository.assetStatistics()
@@ -315,14 +315,14 @@ class ImmichRepositoryTest {
     assertEquals(42, stats.total)
     assertEquals(30, stats.images)
     assertEquals(12, stats.videos)
-    assertEquals("/api/assets/statistics", immich.server.takeRequest().path)
+    assertEquals("/api/assets/statistics", immich.takeRequest().path)
   }
 
   @Test
   fun `memories queries by today's date and parses each year's assets`() = runTest {
     immich.server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
     immich.repository.connect(immich.url, API_KEY)
-    immich.server.takeRequest()
+    immich.takeRequest()
     immich.server.enqueue(
       MockResponse()
         .setBody(
@@ -338,7 +338,7 @@ class ImmichRepositoryTest {
     assertEquals(1, memories.size)
     assertEquals(2019, memories[0].data.year)
     assertEquals("a1", memories[0].assets[0].id)
-    val recorded = immich.server.takeRequest()
+    val recorded = immich.takeRequest()
     assertEquals("/api/memories", recorded.requestUrl?.encodedPath)
     assertEquals(java.time.LocalDate.now().toString(), recorded.requestUrl?.queryParameter("for"))
   }

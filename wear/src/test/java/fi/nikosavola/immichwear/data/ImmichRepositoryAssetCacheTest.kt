@@ -42,7 +42,7 @@ class ImmichRepositoryAssetCacheTest {
   private suspend fun connect() {
     immich.server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
     immich.repository.connect(immich.url, API_KEY)
-    immich.server.takeRequest()
+    immich.takeRequest()
   }
 
   private fun assetsPage(vararg ids: String): MockResponse {
@@ -318,13 +318,13 @@ class ImmichRepositoryAssetCacheTest {
     connect()
     immich.server.enqueue(assetsPage("a1", "a2", "a3"))
     immich.repository.timeline() // populates the cache with a full page
-    immich.server.takeRequest()
+    immich.takeRequest()
     immich.server.enqueue(assetsPage("n1"))
 
     val result = immich.repository.latestAsset()
 
     assertEquals("n1", (result as ImmichResult.Success).value?.id)
-    assertTrue(immich.server.takeRequest().body.readUtf8().contains(""""size":1"""))
+    assertTrue(immich.takeRequest().body.readUtf8().contains(""""size":1"""))
     assertEquals(
       listOf("a1", "a2", "a3"),
       immich.assetCache.load(CachedList.TIMELINE)?.map { it.id },
