@@ -2,6 +2,7 @@ package fi.nikosavola.immichwear.tile
 
 import android.graphics.Bitmap
 import android.graphics.Matrix
+import androidx.concurrent.futures.SuspendToFutureAdapter
 import androidx.wear.protolayout.LayoutElementBuilders
 import androidx.wear.protolayout.ResourceBuilders
 import androidx.wear.protolayout.TimelineBuilders
@@ -24,16 +25,10 @@ import fi.nikosavola.immichwear.ui.detail.photoName
 import fi.nikosavola.immichwear.ui.errorMessage
 import fi.nikosavola.immichwear.ui.navigation.ImmichRoutes
 import fi.nikosavola.immichwear.ui.requiresReconnect
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 
 // v1 scope: always a random photo from Favorites, falling back to the recent-photos timeline if
 // the user has no favorites yet. Choosing a specific photo or a specific album is a natural
@@ -62,9 +57,8 @@ internal fun centerCropSquareScaled(bitmap: Bitmap, sizePx: Int): Bitmap {
  * ViewModel.
  */
 class ImmichTileService : TileService() {
-  // SupervisorJob: an exception from one request's coroutine must not cancel this scope's
-  // Job and silently take every subsequent tile refresh down with it.
-  private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+  // A request that fails must not cancel the later ones.
+  private val serviceJob = SupervisorJob()
 
   private val appContainer: AppContainer
     get() = (applicationContext as ImmichApp).appContainer
@@ -79,31 +73,12 @@ class ImmichTileService : TileService() {
     buildResources(appContainer, requestParams.version)
   }
 
-  private fun <T> future(build: suspend () -> T): ListenableFuture<T> {
-    val future = CompletableListenableFuture<T>()
-    // LAZY, plus wiring future.onCancel before starting: guarantees the Job is assigned before the
-    // coroutine body can run, so a cancel() racing the launch can never see a null job.
-    val job =
-      serviceScope.launch(start = CoroutineStart.LAZY) {
-        try {
-          future.set(build())
-        } catch (e: CancellationException) {
-          throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-          // Deliberately generic: building can throw from OkHttp/Coil decoding, from the
-          // protolayout builders, or from anything else in its call graph, and any of those must
-          // complete the future exceptionally rather than escape this launch and crash the whole
-          // app process from a background tile refresh.
-          future.setException(e)
-        }
-      }
-    future.onCancel = { job.cancel() }
-    job.start()
-    return future
-  }
+  // Not on the main thread, and only as long as the service.
+  private fun <T> future(build: suspend () -> T): ListenableFuture<T> =
+    SuspendToFutureAdapter.launchFuture(Dispatchers.IO + serviceJob) { build() }
 
   override fun onDestroy() {
-    serviceScope.cancel()
+    serviceJob.cancel()
     super.onDestroy()
   }
 
@@ -204,47 +179,5 @@ class ImmichTileService : TileService() {
       ImageRequest.Builder(this).data(thumbnailUrl(assetId, AssetThumbnailSize.THUMBNAIL)).build()
     val result = appContainer.imageLoader.execute(request)
     return ((result as? SuccessResult)?.image as? BitmapImage)?.bitmap
-  }
-
-  /**
-   * Minimal settable [ListenableFuture]: this module only has Guava's API-only `listenablefuture`
-   * artifact on its classpath, not the full Guava library that ships
-   * [com.google.common.util.concurrent.SettableFuture], so bridging a suspend result into
-   * TileService's Future-based contract needs a small local implementation instead. Backed by
-   * [CompletableFuture] rather than reinventing listener bookkeeping.
-   */
-  private class CompletableListenableFuture<T> : ListenableFuture<T> {
-    private val delegate = CompletableFuture<T>()
-
-    // Set by the caller right after construction, before this future is returned to the system:
-    // lets cancel() actually stop the in-flight coroutine doing the real work, not just the
-    // CompletableFuture wrapper around it.
-    var onCancel: () -> Unit = {}
-
-    fun set(value: T) {
-      delegate.complete(value)
-    }
-
-    fun setException(t: Throwable) {
-      delegate.completeExceptionally(t)
-    }
-
-    override fun addListener(listener: Runnable, executor: Executor) {
-      delegate.whenCompleteAsync({ _, _ -> listener.run() }, executor)
-    }
-
-    override fun cancel(mayInterruptIfRunning: Boolean): Boolean {
-      val cancelled = delegate.cancel(mayInterruptIfRunning)
-      if (cancelled) onCancel()
-      return cancelled
-    }
-
-    override fun isCancelled(): Boolean = delegate.isCancelled
-
-    override fun isDone(): Boolean = delegate.isDone
-
-    override fun get(): T = delegate.get()
-
-    override fun get(timeout: Long, unit: TimeUnit): T = delegate.get(timeout, unit)
   }
 }
