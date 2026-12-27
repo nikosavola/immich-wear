@@ -12,8 +12,6 @@ import fi.nikosavola.immichwear.data.api.dto.UserDto
 import java.io.IOException
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -43,11 +41,6 @@ data class FavoriteUpdate(val assetId: String, val isFavorite: Boolean)
  * (auth, offline, parse). A cancelled caller still sees the cancellation, which is none of the
  * exceptions that [runCatchingImmich] turns into failures.
  *
- * [settingsPrimed] is awaited before every request that depends on settings, so a cold start can't
- * race [api]'s synchronous credential suppliers - see [fi.nikosavola.immichwear.di.AppContainer].
- * Defaults to an already-completed value for callers (mainly tests) that don't need to prime
- * anything.
- *
  * [onAccountGone] runs once the account is signed out or replaced, to drop its photos elsewhere.
  *
  * [assetCache] backs [timeline] and [favorites] with a disk-based offline fallback for their first
@@ -57,7 +50,6 @@ class ImmichRepository(
   private val api: ImmichApi,
   private val settingsStore: SettingsStore,
   private val assetCache: AssetCache,
-  private val settingsPrimed: Deferred<Settings> = CompletableDeferred(Settings()),
   private val onAccountGone: suspend () -> Unit = {},
 ) {
   // Counts the accounts, guarded by cacheLock. A fetch remembers the one it started in, and its
@@ -215,7 +207,7 @@ class ImmichRepository(
     favoriteChanges[asset.id]?.let { asset.copy(isFavorite = it) } ?: asset
 
   private suspend fun <T> configured(block: suspend () -> T): ImmichResult<T> {
-    val _ = settingsPrimed.await()
+    // Also gives them to [api], which can't wait for them.
     val settings = settingsStore.currentSettings()
     if (settings.serverUrl == null || settings.apiKey == null) {
       return ImmichResult.Failure(ImmichError.NotConfigured)
