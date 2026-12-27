@@ -1,0 +1,8 @@
+- Photos load again from Immich servers older than version 3
+- Jump to the photos of a day
+- Bigger buttons on the home screen
+- Pull a list down to refresh it
+- Tapping the tile opens its photo
+- Photos load in full size when you zoom in
+- A double pinch scrolls lists and goes to the next photo (Wear OS 7)
+- Clearer messages when signing in fails or a favorite isn't saved

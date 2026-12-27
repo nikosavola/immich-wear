@@ -42,8 +42,8 @@ android {
     // an expression here makes its checkupdates job fail, breaking auto-update. Keep it at
     // releaseNumber + 1000 (the offset keeps it distinct from :mobile's versionCode, see
     // gradle.properties); release.yml verifies that tie on every tag push.
-    versionCode = 1008
-    versionName = "0.1.7"
+    versionCode = 1009
+    versionName = "0.1.8"
     manifestPlaceholders["wearableStandalone"] = "true"
   }
 
