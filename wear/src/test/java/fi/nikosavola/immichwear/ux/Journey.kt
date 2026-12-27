@@ -54,6 +54,11 @@ internal fun ComposeTestRule.topWindow(unmerged: Boolean = false): SemanticsNode
   return roots[roots.fetchSemanticsNodes().indexOfLast { it.isOverlay() }.coerceAtLeast(0)]
 }
 
+// A control fixed along the edge of a round screen is meant to be there. A row can move inwards.
+private fun SemanticsNode.scrolls(): Boolean =
+  generateSequence(this) { it.parent }
+    .any { SemanticsProperties.VerticalScrollAxisRange in it.config }
+
 /** Draws the window on top. Compose's own capture times out while a picture is loading. */
 internal fun ComposeTestRule.drawTopWindow(): Bitmap {
   val view = (topWindow().fetchSemanticsNode().root as ViewRootForTest).view.rootView
@@ -186,7 +191,7 @@ internal class Journey(
           !bounds.isEmpty &&
             bounds.height >= it.size.height * 0.7f &&
             bounds.center.y in edge..height - edge &&
-            (!isRound || (bounds.center - middle).getDistance() < middle.y - edge)
+            (!isRound || !it.scrolls() || (bounds.center - middle).getDistance() < middle.y - edge)
         }
         ?.let {
           return it

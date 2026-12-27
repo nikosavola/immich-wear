@@ -8,6 +8,7 @@ import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
@@ -27,7 +28,8 @@ private const val CAP_HEIGHT = 0.72f
 /**
  * Scrolls a screen from top to bottom and collects [problems] at each stop: text too close to the
  * edge, cut text, words broken in the middle, controls that are too small or have no spoken label,
- * and elements that hide others from a screen reader. Each stop is saved to [dir], to look at.
+ * elements that hide others from a screen reader, and controls that are read out twice. Each stop
+ * is saved to [dir], to look at.
  */
 internal class ScreenSweep(
   private val rule: ComposeTestRule,
@@ -59,10 +61,7 @@ internal class ScreenSweep(
       val atEnd = positions == previous
       check(screen, atTop = opensAtTop && step == 0, atEnd = atEnd)
       if (atEnd) return
-      // For a dialog or a menu, Robolectric captures the app behind it.
-      if (!rule.topWindow().fetchSemanticsNode().isOverlay()) {
-        save(rule.drawTopWindow(), "$screen-%02d".format(step))
-      }
+      save(rule.drawTopWindow(), "$screen-%02d".format(step))
       previous = positions
       for (x in swipeAt) {
         rule.topWindow().performTouchInput {
@@ -93,6 +92,7 @@ internal class ScreenSweep(
     val nodes = nodes()
     nodes.filter { it.isControl() && !it.boundsInRoot.isEmpty }.forEach { checkControl(screen, it) }
     checkCovered(screen, nodes)
+    nodes(unmerged = true).forEach { checkSpokenOnce(screen, it) }
   }
 
   private fun checkMargins(
@@ -180,6 +180,29 @@ internal class ScreenSweep(
           "${(size.height / density).roundToInt()}dp"
     }
   }
+
+  // A description on a card or button doesn't replace the text inside, TalkBack reads both.
+  private fun checkSpokenOnce(screen: String, node: SemanticsNode) {
+    val config = node.config
+    val description = config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()
+    if (
+      description == null || !config.isMergingSemanticsOfDescendants || config.isClearingSemantics
+    ) {
+      return
+    }
+    val inside = node.spokenInside()
+    if (inside.isNotEmpty()) {
+      problems += """$screen: "$description" is followed by "${inside.joinToString()}""""
+    }
+  }
+
+  private fun SemanticsNode.spokenInside(): List<String> =
+    children
+      .filter { !it.config.isMergingSemanticsOfDescendants }
+      .flatMap { child ->
+        listOfNotNull(child.spokenLabel()?.ifBlank { null }) +
+          if (child.config.isClearingSemantics) emptyList() else child.spokenInside()
+      }
 
   // Android hides an element from screen readers when a later one with a label covers it.
   private fun checkCovered(screen: String, nodes: List<SemanticsNode>) {
