@@ -25,6 +25,7 @@ import java.io.File
 import java.time.LocalDate
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -41,6 +42,8 @@ private const val QUIET_ROUNDS = 4
 private const val QUIET_MILLIS = 25L
 private const val PAST_THE_CACHE = 9
 private const val CAPTION_GONE_MILLIS = 6_000L
+private const val CLOCK_BACK_MILLIS = 5_000L
+private const val CLOCK_PART = 9
 private const val RESULT_GONE_MILLIS = 2_000L
 private const val FAILURE_GONE_MILLIS = 10_000L
 private const val DOUBLE_TAP_MILLIS = 1_000L
@@ -317,6 +320,29 @@ class WatchTasksTest(private val screen: String, private val font: Float) {
     rule.onRoot().performTouchInput { click(center) }
     rule.mainClock.advanceTimeBy(DOUBLE_TAP_MILLIS)
     journey.await(Regex("Details"))
+  }
+
+  @Test
+  fun `the clock doesn't come back over content that was scrolled`() {
+    openApp()
+    for (screen in listOf("Albums", "Settings")) {
+      journey.tap(Regex(screen))
+      settle()
+      swipeUp()
+      val scrolled = clockArea()
+      rule.mainClock.advanceTimeBy(CLOCK_BACK_MILLIS)
+      settle()
+      assertArrayEquals(screen, scrolled, clockArea())
+      journey.back()
+      settle()
+    }
+  }
+
+  // Screen readers don't get to know the clock, so this looks at the pixels in its place.
+  private fun clockArea(): IntArray {
+    val frame = rule.drawTopWindow()
+    val (width, height) = frame.width / 3 to frame.height / CLOCK_PART
+    return IntArray(width * height).also { frame.getPixels(it, 0, width, width, 0, width, height) }
   }
 
   @Test

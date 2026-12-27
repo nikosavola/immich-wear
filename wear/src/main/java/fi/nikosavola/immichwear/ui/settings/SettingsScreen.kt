@@ -52,6 +52,7 @@ import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import fi.nikosavola.immichwear.BuildConfig
 import fi.nikosavola.immichwear.R
+import fi.nikosavola.immichwear.ui.ClockAtTop
 import fi.nikosavola.immichwear.ui.LoadingIndicator
 import fi.nikosavola.immichwear.ui.breakable
 import fi.nikosavola.immichwear.ui.errorMessage
@@ -109,7 +110,10 @@ fun SettingsScreen(
   // Signing in or out swaps the whole content, which starts at its top.
   LaunchedEffect(uiState::class) { scrollState.scrollTo(0) }
 
-  ScreenScaffold(scrollState = scrollState) { contentPadding ->
+  ScreenScaffold(
+    scrollState = scrollState,
+    timeText = { ClockAtTop(scrollState) },
+  ) { contentPadding ->
     Column(
       modifier =
         Modifier.fillMaxSize()
