@@ -92,9 +92,15 @@ jobs:
         # fdroiddata itself, not the fdroidserver package - sparse+shallow clone, just the config/
         # directory (~20MB), not the whole metadata history.
         run: |
-          git clone --quiet --depth 1 --filter=blob:none --sparse \
-            https://gitlab.com/fdroid/fdroiddata.git "$RUNNER_TEMP/fdroiddata-config"
-          git -C "$RUNNER_TEMP/fdroiddata-config" sparse-checkout set config
+          config="$RUNNER_TEMP/fdroiddata-config"
+          fetch() {
+            rm -rf "$config"
+            git clone --quiet --depth 1 --filter=blob:none --sparse \
+              https://gitlab.com/fdroid/fdroiddata.git "$config" &&
+              git -C "$config" sparse-checkout set config
+          }
+          # GitLab doesn't answer now and then.
+          fetch || { sleep 20; fetch; } || { sleep 60; fetch; }
       - name: Prepare a scratch fdroiddata-shaped check directory
         # fdroid lint/scanner expect metadata/<appid>.yml and config/ relative to cwd, not a path
         # you can point them at directly - build a throwaway directory shaped like fdroiddata.
