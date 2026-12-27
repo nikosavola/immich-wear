@@ -6,9 +6,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -24,6 +25,7 @@ import fi.nikosavola.immichwear.WAIT_TIMEOUT_MS
 import fi.nikosavola.immichwear.string
 import fi.nikosavola.immichwear.ui.dateOf
 import fi.nikosavola.immichwear.ui.detail.formatTakenAt
+import fi.nikosavola.immichwear.waitForContentDescription
 import fi.nikosavola.immichwear.waitForText
 import java.time.LocalDateTime
 import okhttp3.mockwebserver.Dispatcher
@@ -78,8 +80,9 @@ class HomeScreenTest {
     composeRule.setContent { HomeScreen(viewModel, actions) }
   }
 
-  private fun assertOpens(@StringRes row: Int, destination: String) {
-    composeRule.onNodeWithText(string(row)).performClick()
+  // The big buttons have one spoken name for their icon and word.
+  private fun assertOpens(@StringRes name: Int, destination: String) {
+    composeRule.onNode(hasText(string(name)) or hasContentDescription(string(name))).performClick()
     composeRule.runOnIdle { assertEquals(destination, opened) }
   }
 
@@ -95,7 +98,7 @@ class HomeScreenTest {
     immich.connect()
     serveHome(heroBody = NO_ASSETS_RESPONSE, memoriesBody = NO_MEMORIES_RESPONSE)
     showHome()
-    composeRule.waitForText(string(R.string.timeline_title))
+    composeRule.waitForContentDescription(string(R.string.timeline_title))
     assertOpens(R.string.timeline_title, "all")
     assertOpens(R.string.albums_title, "albums")
     composeRule.onRoot().performTouchInput { swipeUp() }
@@ -196,7 +199,7 @@ class HomeScreenTest {
     immich.connect()
     serveHome(heroBody = NO_ASSETS_RESPONSE, memoriesBody = NO_MEMORIES_RESPONSE)
     showHome()
-    composeRule.waitForText(string(R.string.timeline_title))
+    composeRule.waitForContentDescription(string(R.string.timeline_title))
 
     composeRule.onAllNodesWithText(string(R.string.home_memory_title)).assertCountEquals(0)
   }
