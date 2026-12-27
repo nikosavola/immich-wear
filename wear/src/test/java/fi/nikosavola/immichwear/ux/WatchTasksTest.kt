@@ -276,6 +276,19 @@ class WatchTasksTest(private val screen: String, private val font: Float) {
   }
 
   @Test
+  fun `signing in on the phone for the first time brings up the photos`() {
+    val container = ApplicationProvider.getApplicationContext<TestImmichApp>().appContainer
+    runBlocking { container.settingsStore.clear() }
+    rule.activityRule.scenario.recreate()
+    journey.tap(Regex("Connect"))
+    settle()
+    runBlocking { container.repository.connect(server.url, DEMO_KEY) }
+    settle()
+    journey.await(Regex("Latest photo"))
+    journey.finish("first-sign-in")
+  }
+
+  @Test
   fun `no screen has text or controls that are cut, small or unnamed`() {
     val sweep = ScreenSweep(rule, File("build/screen-sweep/$name"), round = true, settle = ::settle)
     openApp()

@@ -155,4 +155,16 @@ class NavGraphTest {
 
     waitForText(string(R.string.settings_title))
   }
+
+  @Test
+  fun `signing in after the tile opened the settings leads to Home`() {
+    val container = appContainer()
+    composeRule.setContent { ImmichNavHost(container, startDestination = ImmichRoutes.SETTINGS) }
+    waitForText(string(R.string.settings_title))
+    composeRule.waitForIdle()
+
+    runBlocking { container.settingsStore.save("http://localhost:1/", "test-api-key") }
+
+    waitForText(string(R.string.home_latest_photo))
+  }
 }
