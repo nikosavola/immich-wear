@@ -30,8 +30,8 @@ import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
+import fi.nikosavola.immichwear.ui.ListScaffold
 import fi.nikosavola.immichwear.ui.detail.formatTakenOn
 import kotlinx.coroutines.delay
 
@@ -57,7 +57,7 @@ fun AssetGridScreen(
   val listState = key(uiState is TimelineUiState.Loaded) { rememberTransformingLazyColumnState() }
   LoadMoreNearEnd(listState, uiState, onLoadMore)
 
-  ScreenScaffold(scrollState = listState) { contentPadding ->
+  ListScaffold(listState) { contentPadding ->
     TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
       item {
         ListHeader { Text(text = title, maxLines = TITLE_LINES, overflow = TextOverflow.Ellipsis) }

@@ -3,9 +3,11 @@ package fi.nikosavola.immichwear.ux
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.test.core.app.ApplicationProvider
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
@@ -18,6 +20,7 @@ import java.time.LocalDate
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -33,6 +36,7 @@ private const val QUIET_MILLIS = 25L
 private const val PAST_THE_CACHE = 9
 private const val CAPTION_GONE_MILLIS = 6_000L
 private const val DOUBLE_TAP_MILLIS = 1_000L
+private const val TO_THE_TOP = 3
 private const val LOW_ON_SCREEN = 0.9f
 
 /** Does what people open the app for, and keeps a storyboard and the cost of each task. */
@@ -364,6 +368,72 @@ class WatchTasksTest(private val screen: String, private val font: Float) {
     settle()
     assertTrue(shownNodes().none { it.spokenLabel()?.contains("Tap to retry") == true })
     assertEquals("", sweep.problems.joinToString("\n"))
+  }
+
+  @Test
+  fun `a double pinch goes on to the next photo, but not while it is zoomed`() {
+    openApp()
+    val favorites = server.favorites.toSet()
+    journey.tap(Regex("Latest photo"))
+    settle()
+    assertPinchGoesTo(server.library[1])
+    assertPinchGoesTo(server.library[2])
+    doubleTap()
+    assertTrue(rule.pinchActions().isEmpty())
+    doubleTap()
+    assertPinchGoesTo(server.library[3])
+    if (!journey.isShown(Regex("Details"))) rule.onRoot().performTouchInput { click(center) }
+    rule.mainClock.advanceTimeBy(DOUBLE_TAP_MILLIS)
+    journey.tap(Regex("Details"))
+    settle()
+    assertPinchScrolls("details")
+    journey.back()
+    assertPinchGoesTo(server.library[4])
+    assertEquals(favorites, server.favorites)
+  }
+
+  private fun assertPinchGoesTo(photo: AssetDto) {
+    rule.pinch()
+    settle()
+    assertShows(photo)
+  }
+
+  private fun doubleTap() {
+    rule.onRoot().performTouchInput { doubleClick(center) }
+    settle()
+  }
+
+  @Test
+  fun `a double pinch scrolls every list, also after another one and on the way back`() {
+    openApp()
+    assertPinchScrolls("home")
+    for (list in listOf("All photos", "Favorites")) {
+      journey.tap(Regex(list))
+      settle()
+      assertPinchScrolls(list)
+      journey.back()
+      settle()
+      assertPinchScrolls("home after $list")
+    }
+    journey.tap(Regex("Albums"))
+    for (album in listOf("Garden", "Lapland")) {
+      settle()
+      assertPinchScrolls("albums before $album")
+      journey.tap(Regex(album))
+      settle()
+      assertPinchScrolls(album)
+      journey.back()
+    }
+  }
+
+  // Goes back up first, because the gesture stops at the end of a list.
+  private fun assertPinchScrolls(list: String) {
+    repeat(TO_THE_TOP) { rule.onRoot().performTouchInput { swipeDown() } }
+    settle()
+    val before = shownNodes().map { it.positionInRoot }
+    rule.pinch()
+    settle()
+    assertNotEquals(list, before, shownNodes().map { it.positionInRoot })
   }
 
   @Test

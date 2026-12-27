@@ -24,13 +24,13 @@ import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CardDefaults
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.ListHeader
-import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.TransformationSpec
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import fi.nikosavola.immichwear.R
+import fi.nikosavola.immichwear.ui.ListScaffold
 import fi.nikosavola.immichwear.ui.LoadingRow
 import fi.nikosavola.immichwear.ui.PhotoCard
 import fi.nikosavola.immichwear.ui.detail.formatTakenAt
@@ -66,7 +66,7 @@ private fun HomeList(uiState: HomeUiState, actions: HomeActions) {
   val listState = rememberTransformingLazyColumnState()
   val transformationSpec = rememberTransformationSpec()
 
-  ScreenScaffold(scrollState = listState) { contentPadding ->
+  ListScaffold(listState) { contentPadding ->
     TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
       when (uiState) {
         is HomeUiState.Loading -> {

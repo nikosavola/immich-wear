@@ -52,6 +52,7 @@ import fi.nikosavola.immichwear.data.api.dto.AssetDto
 import fi.nikosavola.immichwear.data.api.dto.AssetTypeEnum
 import fi.nikosavola.immichwear.ui.ErrorContent
 import fi.nikosavola.immichwear.ui.LoadingIndicator
+import fi.nikosavola.immichwear.ui.PhotoScaffold
 import fi.nikosavola.immichwear.ui.timeline.RetryRow
 
 private val VIDEO_SCRIM = Color.Black.copy(alpha = 0.55f)
@@ -129,7 +130,7 @@ private fun AssetDetailContent(
       },
     )
   } else {
-    ScreenScaffold { contentPadding ->
+    PhotoScaffold(pagerState, isPinchEnabled = !motion.isZoomed) { contentPadding ->
       VerticalPager(
         state = pagerState,
         // Disabled while zoomed so a single-finger drag pans the photo (see photoGestures'

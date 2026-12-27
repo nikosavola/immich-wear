@@ -16,7 +16,6 @@ import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.CardDefaults
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
@@ -24,6 +23,7 @@ import androidx.wear.compose.material3.lazy.transformedHeight
 import fi.nikosavola.immichwear.R
 import fi.nikosavola.immichwear.data.api.dto.AlbumDto
 import fi.nikosavola.immichwear.ui.ErrorContent
+import fi.nikosavola.immichwear.ui.ListScaffold
 import fi.nikosavola.immichwear.ui.LoadingRow
 import fi.nikosavola.immichwear.ui.PhotoCard
 
@@ -39,7 +39,7 @@ fun AlbumsScreen(
   val listState = rememberTransformingLazyColumnState()
   val transformationSpec = rememberTransformationSpec()
 
-  ScreenScaffold(scrollState = listState) { contentPadding ->
+  ListScaffold(listState) { contentPadding ->
     TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
       item { ListHeader { Text(text = stringResource(R.string.albums_title)) } }
       when (val state = uiState) {
