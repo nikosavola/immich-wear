@@ -22,9 +22,8 @@ public data class AssetDto(
   // Preferred over fileCreatedAt for display: already adjusted to the timezone the photo was
   // taken in, matching what the Immich mobile/web clients show.
   val localDateTime: String,
-  // Milliseconds; null for static images. Only used to distinguish videos from images at a
-  // glance, not to render a formatted duration label - out of scope for v1.
-  val duration: Int? = null,
+  /** Milliseconds, or null for static images. */
+  @Serializable(with = DurationSerializer::class) val duration: Int? = null,
   val thumbhash: String? = null,
   // Only present on the single-asset GET /assets/{id} response, not on search/metadata results -
   // the asset detail screen's metadata panel is the only consumer.

@@ -103,6 +103,32 @@ class ImmichDtoSerializationTest {
   }
 
   @Test
+  fun `the duration of servers before version 3 is a text`() {
+    fun durationOf(json: String) =
+      immichJson
+        .decodeFromString<AssetDto>(
+          """
+          {
+            "id": "vid-1",
+            "type": "VIDEO",
+            "originalFileName": "clip.mp4",
+            "localDateTime": "2024-06-02T08:00:00.000Z",
+            "duration": $json
+          }
+          """
+            .trimIndent(),
+        )
+        .duration
+
+    assertEquals(3_723_456, durationOf("\"1:02:03.456789\""))
+    assertEquals(10_500, durationOf("\"0:00:10.5\""))
+    // What those servers send for photos.
+    assertNull(durationOf("\"0:00:00.00000\""))
+    assertNull(durationOf("\"soon\""))
+    assertNull(durationOf("null"))
+  }
+
+  @Test
   fun `album decodes its thumbnail id and defaults it to null when absent`() {
     val album =
       immichJson.decodeFromString(
