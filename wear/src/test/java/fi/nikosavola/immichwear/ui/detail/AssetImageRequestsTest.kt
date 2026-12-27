@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import coil3.Image
 import coil3.ImageLoader
+import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.target
@@ -11,6 +12,7 @@ import fi.nikosavola.immichwear.data.api.AssetThumbnailSize
 import fi.nikosavola.immichwear.data.api.thumbnailUrl
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -61,6 +63,25 @@ class AssetImageRequestsTest {
     runBlocking { loader.execute(request) }
 
     assertNull(placeholder)
+  }
+
+  @Test
+  fun `zooming in shows the preview on screen first, and leaves it in the memory cache`() {
+    val request = previewRequest(context, "a1").newBuilder().size(250).build()
+    val onScreen = (runBlocking { loader.execute(request) } as SuccessResult).image
+    var placeholder: Image? = null
+
+    val zoomed =
+      zoomedPreviewRequest(context, "a1")
+        .newBuilder()
+        .target(onStart = { placeholder = it })
+        .build()
+    val result = runBlocking { loader.execute(zoomed) } as SuccessResult
+
+    assertEquals(onScreen, placeholder)
+    assertNotEquals(onScreen, result.image)
+    val url = thumbnailUrl("a1", AssetThumbnailSize.PREVIEW)
+    assertEquals(onScreen, loader.memoryCache?.get(MemoryCache.Key(url))?.image)
   }
 
   @Test

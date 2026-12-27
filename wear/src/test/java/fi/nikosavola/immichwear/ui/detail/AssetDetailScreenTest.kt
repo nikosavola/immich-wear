@@ -308,6 +308,19 @@ class AssetDetailScreenTest {
   }
 
   @Test
+  fun `a zoomed photo is loaded in full size, and only then`() {
+    showPhotos("a1")
+    val preview = thumbnailUrl("a1", AssetThumbnailSize.PREVIEW)
+    composeRule.waitUntil(WAIT_TIMEOUT_MS) { preview in imageFetcher.urls }
+    composeRule.waitForIdle()
+    assertEquals(emptyList<String>(), imageFetcher.originalSizes)
+
+    composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { doubleClick() }
+
+    composeRule.waitUntil(WAIT_TIMEOUT_MS) { preview in imageFetcher.originalSizes }
+  }
+
+  @Test
   fun `dragging a zoomed photo to the left does not open its details`() {
     showPhotos("a1")
 

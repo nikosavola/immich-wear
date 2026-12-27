@@ -4,6 +4,7 @@ import coil3.PlatformContext
 import coil3.memory.MemoryCache
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
+import coil3.size.Size
 import fi.nikosavola.immichwear.data.api.AssetThumbnailSize
 import fi.nikosavola.immichwear.data.api.thumbnailUrl
 
@@ -20,6 +21,19 @@ internal fun previewRequest(context: PlatformContext, assetId: String): ImageReq
     .data(thumbnailUrl(assetId, AssetThumbnailSize.PREVIEW))
     .placeholderMemoryCacheKey(thumbnailMemoryCacheKey(assetId))
     .build()
+
+// The preview is larger than the screen, and is otherwise decoded in the size of the screen. The
+// smaller one, which has the same key, stays until this is ready. It also stays in the memory
+// cache, where this would push out a lot of thumbnails.
+internal fun zoomedPreviewRequest(context: PlatformContext, assetId: String): ImageRequest {
+  val url = thumbnailUrl(assetId, AssetThumbnailSize.PREVIEW)
+  return ImageRequest.Builder(context)
+    .data(url)
+    .placeholderMemoryCacheKey(url)
+    .size(Size.ORIGINAL)
+    .memoryCachePolicy(CachePolicy.READ_ONLY)
+    .build()
+}
 
 // Disk cache only: skipping the memory cache avoids pinning a decoded 1440px bitmap for a page
 // that may never be opened.
