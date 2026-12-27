@@ -47,6 +47,12 @@ sweep:
     @echo "Task, taps, swipes:" && sort -u wear/build/journeys/*/costs.csv
     @echo "Frames: wear/build/screen-sweep/, storyboards: wear/build/journeys/"
 
+# Try every request of the watch on a real server in Docker, such as v3.4.3 or "release"
+[group('test')]
+real-server version='release':
+    env $(python3 scripts/immich_server.py {{ version }}) \
+        {{ gradle }} :wear:testDirectDebugUnitTest --tests '*RealServerTest*'
+
 # Full local gate: lint, build (all flavors) and test, matching CI's verify + test jobs combined
 [group('test')]
 verify:
