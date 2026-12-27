@@ -26,7 +26,6 @@ import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -34,6 +33,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -77,15 +79,15 @@ fun LoginScreen(viewModel: LoginViewModel) {
       OutlinedTextField(
         state = serverUrl,
         label = { Text(text = stringResource(R.string.login_server_url_label)) },
+        supportingText = { Text(text = stringResource(R.string.login_server_url_help)) },
         lineLimits = TextFieldLineLimits.SingleLine,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-        shape = TextFieldDefaults.shape,
         modifier = Modifier.fillMaxWidth(),
       )
       OutlinedSecureTextField(
         state = apiKey,
         label = { Text(text = stringResource(R.string.login_api_key_label)) },
-        shape = TextFieldDefaults.shape,
+        supportingText = { Text(text = stringResource(R.string.login_api_key_help)) },
         modifier = Modifier.fillMaxWidth(),
       )
 
@@ -162,7 +164,10 @@ private fun LoginResultCard(uiState: LoginUiState) {
             } else {
               MaterialTheme.colorScheme.onErrorContainer
             },
-          modifier = Modifier.fillMaxWidth().padding(20.dp),
+          modifier =
+            Modifier.fillMaxWidth().padding(20.dp).semantics {
+              liveRegion = LiveRegionMode.Polite
+            },
         )
       }
       val stats = (uiState.outcome as? LoginOutcome.Success)?.stats
