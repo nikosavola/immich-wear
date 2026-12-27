@@ -61,10 +61,10 @@ All of these are 24-bit PNGs with no alpha channel, as Play asks. The Wear ones 
 phone ones are 1080 x 1920 captures from the debug companion app on a Pixel emulator, with the
 status bar in demo mode and example values in the fields.
 
-The watch screenshots show generated pictures from a small local mock of the Immich API, never a
-real library. They were captured on the Wear OS 5 emulator (`wear5`, a large round watch),
-because the Wear OS 7 emulator image hangs at boot on this Mac. The tile screenshot is also the
-tile preview shipped in `wear/src/main/res/drawable-nodpi/tile_preview.png` (WO-V10).
+The watch screenshots show drawn landscapes from a small stand-in for an Immich server, never a real
+library. `just screenshots <emulator>` takes them again, for the README and F-Droid as well. The tile
+screenshot was taken by hand. It is also the tile preview shipped in
+`wear/src/main/res/drawable-nodpi/tile_preview.png` (WO-V10).
 
 ### Full description
 
