@@ -16,8 +16,10 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedSecureTextField
@@ -93,8 +95,8 @@ fun LoginScreen(viewModel: LoginViewModel) {
           serverUrl.text.isNotBlank() &&
             apiKey.text.isNotBlank() &&
             uiState != LoginUiState.Sending,
-        shape = MaterialTheme.shapes.extraLarge,
-        modifier = Modifier.fillMaxWidth().height(56.dp),
+        shapes = ButtonDefaults.shapesFor(ButtonDefaults.MediumContainerHeight),
+        modifier = Modifier.fillMaxWidth().height(ButtonDefaults.MediumContainerHeight),
       ) {
         Text(text = stringResource(R.string.login_send_button))
       }
@@ -119,6 +121,7 @@ private fun LoginHeader() {
   )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LoginResultCard(uiState: LoginUiState) {
   when (uiState) {
@@ -129,7 +132,7 @@ private fun LoginResultCard(uiState: LoginUiState) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        CircularProgressIndicator()
+        LoadingIndicator()
         Text(
           text = stringResource(R.string.login_sending),
           style = MaterialTheme.typography.bodyMedium,
