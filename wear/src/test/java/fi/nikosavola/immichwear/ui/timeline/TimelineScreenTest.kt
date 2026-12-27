@@ -5,12 +5,14 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
 import androidx.wear.compose.material3.Text
@@ -23,8 +25,10 @@ import fi.nikosavola.immichwear.data.api.createImmichClients
 import fi.nikosavola.immichwear.ui.dateOf
 import fi.nikosavola.immichwear.ui.nameOf
 import kotlinx.coroutines.runBlocking
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -38,6 +42,7 @@ import org.robolectric.annotation.GraphicsMode
 
 private const val API_KEY = "test-api-key"
 private const val WAIT_TIMEOUT_MS = 5_000L
+private const val SETTLE_STEP_MS = 50L
 private const val CLICKED_MARKER = "clicked-marker"
 
 @RunWith(RobolectricTestRunner::class)
@@ -172,6 +177,52 @@ class TimelineScreenTest {
     }
 
     waitForContentDescription(nameOf("asset-2"))
+  }
+
+  @Test
+  fun `more photos load only once scrolling comes near the last ones`() {
+    connect()
+    val photosPerPage = 30
+    server.dispatcher =
+      object : Dispatcher() {
+        override fun dispatch(request: RecordedRequest): MockResponse {
+          val body = request.body.readUtf8()
+          val page = Regex(""""page":(\d+)""").find(body)?.groupValues?.get(1)?.toInt() ?: 1
+          val items = List(photosPerPage) { assetJson("asset-${page * photosPerPage + it}") }
+          return MockResponse()
+            .setBody(
+              """{"assets": {"items": [${items.joinToString()}], "nextPage": "${page + 1}"}}""",
+            )
+        }
+      }
+    val viewModel = PagedAssetsViewModel(repository::timeline)
+    composeRule.setContent {
+      TimelineScreen(viewModel = viewModel, onAssetClick = {}, onNavigateToSettings = {})
+    }
+
+    fun waitForPhotos(count: Int) =
+      composeRule.waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) {
+        composeRule.waitForIdle()
+        val state = viewModel.uiState.value
+        state is TimelineUiState.Loaded && state.items.size >= count && !state.isLoadingMore
+      }
+
+    waitForPhotos(photosPerPage)
+    settle()
+    assertEquals(1, server.requestCount)
+
+    composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(photosPerPage / GRID_COLUMNS)
+    waitForPhotos(2 * photosPerPage)
+    settle()
+    assertEquals(2, server.requestCount)
+  }
+
+  // Long enough for a request that shouldn't be made.
+  private fun settle() {
+    repeat(5) {
+      composeRule.waitForIdle()
+      Thread.sleep(SETTLE_STEP_MS)
+    }
   }
 
   @Test
