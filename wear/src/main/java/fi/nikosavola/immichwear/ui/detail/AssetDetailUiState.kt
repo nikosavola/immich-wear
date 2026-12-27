@@ -21,6 +21,7 @@ sealed interface AssetDetailUiState {
     val isLoadingMore: Boolean = false,
     val loadMoreFailed: Boolean = false,
     val isTogglingFavorite: Boolean = false,
+    val hasFavoriteFailed: Boolean = false,
   ) : AssetDetailUiState {
     val asset: AssetDto
       get() = assets[currentIndex]

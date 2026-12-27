@@ -186,9 +186,8 @@ class AssetDetailViewModel(
   }
 
   /**
-   * No-op if the asset hasn't loaded yet or a toggle is already in flight. On failure, silently
-   * reverts to the previous value rather than surfacing a separate error UI - the same
-   * deliberate-simplicity call as Timeline's failed load-more.
+   * No-op if the asset hasn't loaded yet or a toggle is already in flight. On failure the photo
+   * stays as it was, and the state tells until [onFavoriteFailureShown].
    */
   fun toggleFavorite(): Job = viewModelScope.launch {
     val state = mutableUiState.value
@@ -211,7 +210,10 @@ class AssetDetailViewModel(
     copy(
       assets = assets.map { if (it.id == id && value != null) it.copy(isFavorite = value) else it },
       isTogglingFavorite = false,
+      hasFavoriteFailed = value == null,
     )
+
+  fun onFavoriteFailureShown() = updateLoaded { it.copy(hasFavoriteFailed = false) }
 
   // Applies to whatever state is current rather than a snapshot taken before a suspension point,
   // so a concurrent EXIF merge or favorite toggle isn't overwritten by a stale copy.
