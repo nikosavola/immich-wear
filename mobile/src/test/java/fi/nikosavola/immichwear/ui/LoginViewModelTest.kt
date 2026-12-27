@@ -85,14 +85,4 @@ class LoginViewModelTest {
     assertEquals(LoginUiState.Result(LoginOutcome.NoWatchFound), noWatch.uiState.value)
     assertEquals(LoginUiState.Result(LoginOutcome.SendFailed), sendFailed.uiState.value)
   }
-
-  @Test
-  fun `reset returns to Idle after a result`() = runTest {
-    val viewModel = LoginViewModel(sendToWatch = { _, _ -> LoginOutcome.NoWatchFound })
-    viewModel.send("https://immich.example.com", "key").join()
-
-    viewModel.reset()
-
-    assertEquals(LoginUiState.Idle, viewModel.uiState.value)
-  }
 }

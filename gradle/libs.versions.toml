@@ -66,7 +66,7 @@ okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhtt
 okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver", version.ref = "okhttp" }
 
 # coil3, not coil2: Compose Multiplatform's maintained line, and the one with a first-class
-# OkHttp network engine artifact so image requests can share ImmichApiFactory's authenticated
+# OkHttp network engine artifact so image requests can share createImmichClients's authenticated
 # client (see AppContainer) instead of duplicating the x-api-key header logic.
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }

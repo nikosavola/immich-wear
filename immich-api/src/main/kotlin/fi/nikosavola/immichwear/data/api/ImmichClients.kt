@@ -73,8 +73,8 @@ private class ApiKeyInterceptor(private val apiKey: () -> String?) : Interceptor
  * If [baseUrl] returns null (not configured yet) or an unparseable value, the request proceeds
  * unchanged against the placeholder host, which fails as a plain [java.io.IOException] (DNS
  * resolution failure) - the same failure shape as being offline. Callers are expected to check
- * settings before issuing a request (see ImmichRepository's requireServerConfigured), so this is a
- * defensive fallback, not the primary guard.
+ * settings before issuing a request (see the watch app's ImmichRepository), so this is a defensive
+ * fallback, not the primary guard.
  */
 private class DynamicBaseUrlInterceptor(private val baseUrl: () -> String?) : Interceptor {
   override fun intercept(chain: Interceptor.Chain): Response {
