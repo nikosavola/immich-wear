@@ -3,9 +3,11 @@ package fi.nikosavola.immichwear.data
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import fi.nikosavola.immichwear.data.api.createImmichClients
 import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -295,6 +297,38 @@ class ImmichRepositoryAssetCacheTest {
     fetch.join()
 
     assertNull(assetCache.load("timeline"))
+  }
+
+  @Test
+  fun `signing out finishes when the screen is left halfway`() = runBlocking {
+    connect()
+    server.enqueue(assetsPage("a1"))
+    repository.timeline()
+    val isClearing = CompletableDeferred<Unit>()
+    val slowToClear =
+      object : AssetCache by assetCache {
+        override suspend fun clear() {
+          isClearing.complete(Unit)
+          delay(FETCH_MS)
+          assetCache.clear()
+        }
+      }
+    var isAccountGone = false
+    val clients = createImmichClients(settingsStore.apiKeySupplier, settingsStore.serverUrlSupplier)
+    repository =
+      ImmichRepository(
+        clients.api,
+        settingsStore,
+        slowToClear,
+        onAccountGone = { isAccountGone = true },
+      )
+
+    val signOut = launch { repository.signOut() }
+    isClearing.await()
+    signOut.cancelAndJoin()
+
+    assertNull(assetCache.load("timeline"))
+    assertTrue(isAccountGone)
   }
 
   @Test
