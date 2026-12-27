@@ -60,6 +60,12 @@ verify:
         :mobile:assembleDebug :wear:testDirectDebugUnitTest :wear:testPlaystoreDebugUnitTest \
         :wear:testFdroidDebugUnitTest :mobile:testDebugUnitTest :immich-api:test --no-daemon
 
+# Retake the watch screenshots of the README and the stores on an emulator. Clears the app's data there
+[group('device')]
+screenshots serial='emulator-5554': (assemble)
+    {{ sdk }}/platform-tools/adb -s {{ serial }} install -r wear/build/outputs/apk/direct/debug/wear-direct-debug.apk
+    PATH="{{ sdk }}/platform-tools:$PATH" scripts/screenshots.py {{ serial }}
+
 # List connected adb devices, including wireless ones
 [group('device')]
 devices:
