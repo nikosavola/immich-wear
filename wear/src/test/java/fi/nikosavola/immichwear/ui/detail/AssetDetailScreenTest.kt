@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.percentOffset
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performRotaryScrollInput
 import androidx.compose.ui.test.performTouchInput
@@ -318,6 +319,33 @@ class AssetDetailScreenTest {
     composeRule.onNodeWithContentDescription(nameOf("a1")).performTouchInput { doubleClick() }
 
     composeRule.waitUntil(WAIT_TIMEOUT_MS) { preview in imageFetcher.originalSizes }
+  }
+
+  @Test
+  fun `a zoomed photo can't be dragged off the screen`() {
+    showPhotos("a1")
+    val photo = composeRule.onNodeWithContentDescription(nameOf("a1"))
+    val screen = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+    photo.performTouchInput { doubleClick() }
+
+    repeat(6) { composeRule.onRoot().performTouchInput { swipeLeft() } }
+
+    assertEquals(screen, photo.fetchSemanticsNode().boundsInRoot)
+  }
+
+  @Test
+  fun `double-tapping zooms in on what was tapped`() {
+    showPhotos("a1")
+    val photo = composeRule.onNodeWithContentDescription(nameOf("a1"))
+    var tapped = Offset.Zero
+
+    photo.performTouchInput {
+      tapped = percentOffset(0.2f, 0.3f)
+      doubleClick(tapped)
+    }
+
+    val shownAt = photo.fetchSemanticsNode().layoutInfo.coordinates.localToRoot(tapped)
+    assertEquals(0f, (shownAt - tapped).getDistance(), 1f)
   }
 
   @Test
