@@ -4,9 +4,12 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 /**
  * All persisted settings as one value. A single [Flow] of this data class is exposed instead of
@@ -45,14 +48,17 @@ class SettingsStore(
   @Volatile private var lastDecrypted: Pair<String, String>? = null
 
   val settings: Flow<Settings> =
-    dataStore.data.map { prefs ->
-      Settings(
-          serverUrl = prefs[serverUrlKey],
-          apiKey = prefs[apiKeyKey]?.let(::decryptMemoized),
-          email = prefs[emailKey],
-        )
-        .also { latest = it }
-    }
+    dataStore.data
+      .map { prefs ->
+        Settings(
+            serverUrl = prefs[serverUrlKey],
+            apiKey = prefs[apiKeyKey]?.let(::decryptMemoized),
+            email = prefs[emailKey],
+          )
+          .also { latest = it }
+      }
+      // Screens collect this on the main thread.
+      .flowOn(Dispatchers.IO)
 
   /** Synchronous bridge for `createImmichClients`'s `serverBaseUrl: () -> String?` parameter. */
   val serverUrlSupplier: () -> String? = { latest.serverUrl }
@@ -63,7 +69,7 @@ class SettingsStore(
   suspend fun currentSettings(): Settings = settings.first()
 
   suspend fun save(serverUrl: String, apiKey: String, email: String? = null) {
-    val encryptedKey = apiKeyCipher.encrypt(apiKey)
+    val encryptedKey = withContext(Dispatchers.IO) { apiKeyCipher.encrypt(apiKey) }
     dataStore.edit { prefs ->
       prefs[serverUrlKey] = serverUrl
       prefs[apiKeyKey] = encryptedKey

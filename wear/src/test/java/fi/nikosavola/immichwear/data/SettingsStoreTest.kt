@@ -6,8 +6,10 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -119,6 +121,29 @@ class SettingsStoreTest {
     assertEquals("saved-key", restarted.apiKeySupplier())
     assertEquals("https://immich.example.com/", restarted.serverUrlSupplier())
   }
+
+  @Test
+  fun `the Keystore is never used on the thread that asks, which can be the main one`() =
+    runBlocking {
+      val usedOn = mutableSetOf<Thread>()
+      val cipher =
+        object : ApiKeyCipher {
+          override fun encrypt(plaintext: String): String {
+            usedOn += Thread.currentThread()
+            return plaintext
+          }
+
+          override fun decrypt(ciphertext: String): String {
+            usedOn += Thread.currentThread()
+            return ciphertext
+          }
+        }
+
+      SettingsStore(dataStore, cipher).save("https://immich.example.com/", "key-1")
+      assertEquals("key-1", SettingsStore(dataStore, cipher).currentSettings().apiKey)
+
+      assertFalse(Thread.currentThread() in usedOn)
+    }
 
   @Test
   fun `unchanged api key is decrypted once across repeated reads`() = runTest {
