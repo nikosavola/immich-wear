@@ -350,7 +350,8 @@ private fun LabeledSettingsField(
           state = state,
           modifier = fieldModifier,
           textStyle = textStyle,
-          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+          keyboardOptions =
+            KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
           lineLimits = TextFieldLineLimits.SingleLine,
           cursorBrush = cursorBrush,
         )

@@ -81,7 +81,8 @@ fun LoginScreen(viewModel: LoginViewModel) {
         label = { Text(text = stringResource(R.string.login_server_url_label)) },
         supportingText = { Text(text = stringResource(R.string.login_server_url_help)) },
         lineLimits = TextFieldLineLimits.SingleLine,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+        keyboardOptions =
+          KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
         modifier = Modifier.fillMaxWidth(),
       )
       OutlinedSecureTextField(
