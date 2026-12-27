@@ -42,11 +42,17 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      id-token: write # Traded for a short-lived SonarQube token below.
+    env:
+      # A pull request from a fork gets no such token.
+      ANALYZE: ${{ github.ref == 'refs/heads/main' || github.event.pull_request.head.repo.full_name == github.repository }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # SonarQube attributes issues by the blame of each line, which needs the history.
+          fetch-depth: 0
       - name: Set up Java JDK 27
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -108,3 +114,20 @@ jobs:
             wear/build/reports/tests/
             mobile/build/reports/tests/
             immich-api/build/reports/tests/
+      # Last, because it reads the results of the build and the tests above. An outage of SonarQube
+      # must not fail them.
+      - name: Cache SonarQube packages
+        if: env.ANALYZE == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.sonar/cache
+          key: ${{ runner.os }}-sonar
+          restore-keys: ${{ runner.os }}-sonar
+      - name: Sign in to SonarQube
+        if: env.ANALYZE == 'true'
+        continue-on-error: true
+        uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2.0
+      - name: Analyze with SonarQube
+        if: env.ANALYZE == 'true'
+        continue-on-error: true
+        run: ./gradlew sonar --no-daemon
