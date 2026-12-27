@@ -2,6 +2,8 @@ package fi.nikosavola.immichwear.ui.settings
 
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.annotation.StringRes
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -11,8 +13,11 @@ import androidx.compose.ui.test.SemanticsMatcher.Companion.keyNotDefined
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -21,6 +26,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import fi.nikosavola.immichwear.API_KEY
 import fi.nikosavola.immichwear.FakeImmich
@@ -31,6 +37,7 @@ import fi.nikosavola.immichwear.waitForText
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
@@ -138,6 +145,43 @@ class SettingsScreenTest {
 
     composeRule.waitForText(string(R.string.settings_connect_success))
     composeRule.waitForText(string(R.string.settings_signed_in))
+  }
+
+  @Test
+  fun `the keyboard connects from the key once both fields are filled`() {
+    immich.server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
+    val viewModel = SettingsViewModel(immich.repository, immich.settingsStore)
+    composeRule.setContent { SettingsScreen(viewModel = viewModel, supportsDirectLogin = true) }
+    composeRule.waitForText(string(R.string.settings_server_url_label))
+    val fields = composeRule.onAllNodes(hasSetTextAction())
+    fields[1].performTextInput(API_KEY)
+    fields[1].performImeAction()
+    composeRule.runOnIdle { assertEquals(0, immich.server.requestCount) }
+
+    fields[0].performTextInput(immich.url)
+    fields[1].performImeAction()
+
+    composeRule.waitForText(string(R.string.settings_connect_success))
+  }
+
+  @Test
+  fun `back closes the keyboard and keeps what was typed`() {
+    val viewModel = SettingsViewModel(immich.repository, immich.settingsStore)
+    lateinit var back: OnBackPressedDispatcher
+    composeRule.setContent {
+      back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+      SettingsScreen(viewModel = viewModel, supportsDirectLogin = true)
+    }
+    composeRule.waitForText(string(R.string.settings_server_url_label))
+    val field = composeRule.onAllNodes(hasSetTextAction())[0]
+    field.performTextInput("nas")
+    field.assertIsFocused()
+
+    composeRule.runOnIdle { back.onBackPressed() }
+
+    field.assertIsNotFocused().assertTextEquals("nas")
+    // The next one leaves the screen.
+    composeRule.runOnIdle { assertFalse(back.hasEnabledCallbacks()) }
   }
 
   @Test
