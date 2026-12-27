@@ -1,6 +1,9 @@
 package fi.nikosavola.immichwear.ui.settings
 
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
 import androidx.annotation.StringRes
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher.Companion.expectValue
@@ -27,6 +30,8 @@ import fi.nikosavola.immichwear.string
 import fi.nikosavola.immichwear.waitForText
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -78,6 +83,22 @@ class SettingsScreenTest {
       val spoken = keyNotDefined(SemanticsProperties.HideFromAccessibility)
       composeRule.onAllNodes(named and spoken).assertCountEquals(1)
     }
+  }
+
+  @Test
+  fun `the keyboard is asked not to correct the server address`() {
+    val viewModel = SettingsViewModel(immich.repository, immich.settingsStore)
+    composeRule.setContent { SettingsScreen(viewModel = viewModel, supportsDirectLogin = true) }
+    composeRule.waitForText(string(R.string.settings_server_url_label))
+    val field = composeRule.onAllNodes(hasSetTextAction())[0]
+    field.performClick()
+    composeRule.waitForIdle()
+
+    val editor = EditorInfo()
+    val view = (field.fetchSemanticsNode().root as ViewRootForTest).view
+    composeRule.runOnUiThread { assertNotNull(view.onCreateInputConnection(editor)) }
+
+    assertEquals(0, editor.inputType and InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
   }
 
   @Test
