@@ -7,6 +7,8 @@ import androidx.compose.ui.res.stringResource
 import fi.nikosavola.immichwear.R
 import fi.nikosavola.immichwear.data.ImmichError
 
+private const val HTTP_FORBIDDEN = 403
+
 // What a reverse proxy answers while the Immich server behind it is down.
 private val GATEWAY_ERRORS = 502..504
 
@@ -17,7 +19,11 @@ fun errorMessageRes(error: ImmichError): Int =
     is ImmichError.Unauthorized -> R.string.error_unauthorized
     is ImmichError.Offline -> R.string.error_offline
     is ImmichError.Http ->
-      if (error.code in GATEWAY_ERRORS) R.string.error_server_down else R.string.error_http
+      when (error.code) {
+        HTTP_FORBIDDEN -> R.string.error_forbidden
+        in GATEWAY_ERRORS -> R.string.error_server_down
+        else -> R.string.error_http
+      }
     is ImmichError.ParseError -> R.string.error_parse
     is ImmichError.InvalidServerUrl -> R.string.error_invalid_server_url
     is ImmichError.NotConfigured -> R.string.error_not_configured

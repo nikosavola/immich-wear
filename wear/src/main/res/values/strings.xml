@@ -55,6 +55,7 @@
     </plurals>
 
     <string name="error_unauthorized">Invalid API key. Please connect again.</string>
+    <string name="error_forbidden">Your API key doesn\'t allow this. Give it more permissions in Immich.</string>
     <string name="error_offline">Can\'t reach the server. Check the address and your connection.</string>
     <string name="error_server_down">Your Immich server isn\'t answering.</string>
     <string name="error_http">Something went wrong (code %1$d).</string>
