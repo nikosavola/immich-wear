@@ -106,48 +106,39 @@ subprojects {
 tasks.register("formatAll") {
   group = "formatting"
   description = "Auto-format the Kotlin codebase with ktfmt and ktlint"
-  dependsOn(
-    "ktfmtFormat",
-    ":wear:ktfmtFormatScripts",
-    ":wear:ktfmtFormatKotlin",
-    ":wear:ktlintFormat",
-    ":immich-api:ktfmtFormatScripts",
-    ":immich-api:ktfmtFormatKotlin",
-    ":immich-api:ktlintFormat",
-    ":mobile:ktfmtFormatScripts",
-    ":mobile:ktfmtFormatKotlin",
-    ":mobile:ktlintFormat",
-  )
+  dependsOn("ktfmtFormat")
+  for (module in subprojects) {
+    dependsOn(
+      listOf("ktfmtFormatScripts", "ktfmtFormatKotlin", "ktlintFormat").map {
+        "${module.path}:$it"
+      },
+    )
+  }
 }
 
 tasks.register("lintAll") {
   group = "verification"
   description = "Run ktfmt, ktlint, detekt, Android Lint and API dump checks"
+  dependsOn("ktfmtCheck")
+  for (module in subprojects) {
+    dependsOn(
+      listOf(
+          "ktfmtCheckScripts",
+          "ktfmtSourcesNotEmpty",
+          "ktfmtCheckKotlin",
+          "ktlintCheck",
+          "detekt",
+        )
+        .map { "${module.path}:$it" },
+    )
+  }
   dependsOn(
-    "ktfmtCheck",
-    ":wear:ktfmtCheckScripts",
-    ":wear:ktfmtSourcesNotEmpty",
-    ":wear:ktfmtCheckKotlin",
-    ":wear:ktlintCheck",
-    ":wear:detekt",
     // "direct" only, matching the default flavor everything else here targets - see justfile.
     ":wear:lintDirectDebug",
     ":wear:verifyFdroidFlavorHasNoGoogleServices",
-    // No :immich-api:lintDebug - it's a plain Kotlin/JVM module, not an Android one, so there's no
-    // Android Lint task for it at all.
-    ":immich-api:ktfmtCheckScripts",
-    ":immich-api:ktfmtSourcesNotEmpty",
-    ":immich-api:ktfmtCheckKotlin",
-    ":immich-api:ktlintCheck",
-    ":immich-api:detekt",
+    ":mobile:lintDebug",
     // Fails when the published API surface differs from the committed immich-api/api dump.
     ":immich-api:checkKotlinAbi",
-    ":mobile:ktfmtCheckScripts",
-    ":mobile:ktfmtSourcesNotEmpty",
-    ":mobile:ktfmtCheckKotlin",
-    ":mobile:ktlintCheck",
-    ":mobile:detekt",
-    ":mobile:lintDebug",
   )
 }
 

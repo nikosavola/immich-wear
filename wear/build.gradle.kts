@@ -85,15 +85,12 @@ android {
   // The directory has to be in the kotlin set: Kotlin files in a directory that is only in the java
   // set are skipped without a warning.
   sourceSets {
-    getByName("direct") {
-      kotlin.directories.add("src/googlePlayServices/java")
-      res.directories.add("src/googlePlayServices/res")
-      manifest.srcFile("src/googlePlayServices/AndroidManifest.xml")
-    }
-    getByName("playstore") {
-      kotlin.directories.add("src/googlePlayServices/java")
-      res.directories.add("src/googlePlayServices/res")
-      manifest.srcFile("src/googlePlayServices/AndroidManifest.xml")
+    for (flavor in listOf("direct", "playstore")) {
+      getByName(flavor) {
+        kotlin.directories.add("src/googlePlayServices/java")
+        res.directories.add("src/googlePlayServices/res")
+        manifest.srcFile("src/googlePlayServices/AndroidManifest.xml")
+      }
     }
   }
 
@@ -153,9 +150,7 @@ composeCompiler {
 
 dependencies {
   implementation(libs.kotlin.stdlib)
-  implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.core.splashscreen)
-  implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.lifecycle.viewmodel.compose)
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.activity.compose)

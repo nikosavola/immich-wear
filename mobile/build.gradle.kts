@@ -82,15 +82,11 @@ kotlin {
 dependencies {
   implementation(libs.kotlin.stdlib)
   implementation(libs.androidx.core.ktx)
-  implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.lifecycle.viewmodel.compose)
-  implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.activity.compose)
 
   implementation(libs.compose.ui)
-  implementation(libs.compose.ui.tooling.preview)
   implementation(libs.compose.material3)
-  debugImplementation(libs.compose.ui.tooling)
 
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.serialization.json)
