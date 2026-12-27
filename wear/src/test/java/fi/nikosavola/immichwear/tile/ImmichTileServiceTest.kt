@@ -12,16 +12,6 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ImmichTileServiceTest {
   @Test
-  fun `a landscape source is cropped to a square at the target size, not stretched`() {
-    val source = Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888)
-
-    val result = centerCropSquareScaled(source, 150)
-
-    assertEquals(150, result.width)
-    assertEquals(150, result.height)
-  }
-
-  @Test
   fun `a portrait source is cropped to a square at the target size, not stretched`() {
     val source = Bitmap.createBitmap(300, 400, Bitmap.Config.ARGB_8888)
 
@@ -52,6 +42,8 @@ class ImmichTileServiceTest {
 
     val result = centerCropSquareScaled(source, 150)
 
+    assertEquals(150, result.width)
+    assertEquals(150, result.height)
     for (x in listOf(0, 75, 149)) {
       assertEquals(Color.BLUE, result.getPixel(x, 75))
     }
