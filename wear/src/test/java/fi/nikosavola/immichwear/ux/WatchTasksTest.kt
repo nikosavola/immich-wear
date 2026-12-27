@@ -366,6 +366,17 @@ class WatchTasksTest(private val screen: String, private val font: Float) {
     assertEquals("", sweep.problems.joinToString("\n"))
   }
 
+  @Test
+  fun `a double pinch never signs out`() {
+    openApp()
+    journey.tap(Regex("Settings"))
+    settle()
+    assertTrue(rule.pinchActions().isEmpty())
+    journey.tap(Regex("Sign out"))
+    settle()
+    assertTrue(rule.pinchActions().isEmpty())
+  }
+
   companion object {
     @JvmStatic
     @ParameterizedRobolectricTestRunner.Parameters(name = "{0}, font {1}")

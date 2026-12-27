@@ -184,6 +184,8 @@ private fun SignedInContent(
       val label = stringResource(R.string.settings_sign_out_button)
       AlertDialogDefaults.ConfirmButton(
         onClick = onSignOut,
+        // Otherwise a double pinch signs out.
+        gestureEnabled = false,
         colors =
           IconButtonDefaults.filledIconButtonColors(
             containerColor = MaterialTheme.colorScheme.errorContainer,
