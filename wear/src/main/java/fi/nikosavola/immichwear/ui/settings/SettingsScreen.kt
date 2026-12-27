@@ -77,6 +77,7 @@ private val FIELD_TEXT_PADDING = 12.dp
 @Composable
 fun SettingsScreen(
   viewModel: SettingsViewModel,
+  onSignedIn: () -> Unit = {},
   supportsDirectLogin: Boolean = SUPPORTS_DIRECT_WATCH_LOGIN,
   supportsPhoneLogin: Boolean = SUPPORTS_PHONE_LOGIN,
 ) {
@@ -95,6 +96,13 @@ fun SettingsScreen(
       apiKeyInput.clearText()
       apiKeyInput.undoState.clearHistory()
     }
+  }
+
+  // Not when the settings are opened by someone who is signed in.
+  var wasSignedOut by remember { mutableStateOf(false) }
+  LaunchedEffect(uiState) {
+    if (uiState is SettingsUiState.SignedOut) wasSignedOut = true
+    if (uiState is SettingsUiState.SignedIn && wasSignedOut) onSignedIn()
   }
 
   // Signing in or out swaps the whole content, which starts at its top.

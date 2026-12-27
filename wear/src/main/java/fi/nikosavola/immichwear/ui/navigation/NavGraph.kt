@@ -53,7 +53,7 @@ fun ImmichNavHost(
     AppScaffold {
       SwipeDismissableNavHost(navController = navController, startDestination = startDestination) {
         composable(ImmichRoutes.HOME) { HomeDestination(appContainer, navController, shownPhotos) }
-        composable(ImmichRoutes.SETTINGS) { SettingsDestination(appContainer) }
+        composable(ImmichRoutes.SETTINGS) { SettingsDestination(appContainer, navController) }
         composable(ImmichRoutes.TIMELINE) {
           TimelineDestination(appContainer, navController, shownPhotos)
         }
@@ -140,14 +140,24 @@ private fun HomeDestination(
 }
 
 @Composable
-private fun SettingsDestination(appContainer: AppContainer) {
+private fun SettingsDestination(appContainer: AppContainer, navController: NavHostController) {
   val viewModel = immichViewModel {
     SettingsViewModel(
       repository = appContainer.repository,
       settingsStore = appContainer.settingsStore,
     )
   }
-  SettingsScreen(viewModel = viewModel)
+  SettingsScreen(
+    viewModel = viewModel,
+    onSignedIn = {
+      // Home isn't there when the tile opened the settings.
+      if (!navController.popBackStack(ImmichRoutes.HOME, inclusive = false)) {
+        navController.navigate(ImmichRoutes.HOME) {
+          popUpTo(ImmichRoutes.SETTINGS) { inclusive = true }
+        }
+      }
+    },
+  )
 }
 
 @Composable
