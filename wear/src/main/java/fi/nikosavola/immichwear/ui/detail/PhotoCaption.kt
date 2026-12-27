@@ -25,16 +25,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.FilledTonalIconButton
 import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.IconButtonDefaults
+import androidx.wear.compose.material3.IconToggleButton
+import androidx.wear.compose.material3.IconToggleButtonDefaults
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import fi.nikosavola.immichwear.R
@@ -152,10 +163,11 @@ internal fun PhotoCaption(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.padding(top = 6.dp),
       ) {
-        FilledTonalIconButton(onClick = onToggleFavorite, enabled = !isTogglingFavorite) {
-          FavoriteIcon(asset, contentDescription = favoriteLabel(asset))
-        }
-        FilledTonalIconButton(onClick = onShowDetails) {
+        FavoriteButton(asset, isTogglingFavorite, onToggleFavorite)
+        FilledTonalIconButton(
+          onClick = onShowDetails,
+          shapes = IconButtonDefaults.animatedShapes(),
+        ) {
           Icon(
             painter = painterResource(R.drawable.ic_info),
             contentDescription = stringResource(R.string.photo_details),
@@ -163,6 +175,37 @@ internal fun PhotoCaption(
         }
       }
     }
+  }
+}
+
+// Round while it is no favorite, and squarer and filled once it is one.
+@Composable
+private fun FavoriteButton(asset: AssetDto, isToggling: Boolean, onToggle: () -> Unit) {
+  val haptics = LocalHapticFeedback.current
+  val label = favoriteLabel(asset)
+  IconToggleButton(
+    checked = asset.isFavorite,
+    onCheckedChange = { isFavorite ->
+      haptics.performHapticFeedback(
+        if (isFavorite) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
+      )
+      onToggle()
+    },
+    enabled = !isToggling,
+    shapes = IconToggleButtonDefaults.variantAnimatedShapes(),
+    // The label says what a tap does, which the state of a switch would contradict.
+    modifier =
+      Modifier.clearAndSetSemantics {
+        contentDescription = label
+        role = Role.Button
+        if (isToggling) disabled()
+        onClick {
+          onToggle()
+          true
+        }
+      },
+  ) {
+    FavoriteIcon(asset, contentDescription = null)
   }
 }
 
