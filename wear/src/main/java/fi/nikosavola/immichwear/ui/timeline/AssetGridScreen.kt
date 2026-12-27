@@ -39,6 +39,8 @@ import androidx.wear.compose.material3.CompactButtonDefaults
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.PullToRefreshBox
+import androidx.wear.compose.material3.PullToRefreshState
 import androidx.wear.compose.material3.Text
 import fi.nikosavola.immichwear.R
 import fi.nikosavola.immichwear.ui.ListScaffold
@@ -67,6 +69,8 @@ fun AssetGridScreen(
   onLoadMore: () -> Unit,
   onRetry: () -> Unit,
   onGoToSettings: () -> Unit,
+  isRefreshing: Boolean,
+  onRefresh: () -> Unit,
   onPickDay: (() -> Unit)? = null,
 ) {
   // A list keeps its place when rows arrive, which would leave a tall title under the clock.
@@ -75,26 +79,33 @@ fun AssetGridScreen(
   val offersDays = onPickDay != null && uiState !is TimelineUiState.Error
 
   ListScaffold(listState) { contentPadding ->
-    TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
-      item {
-        ListHeader {
-          Text(
-            text = title,
-            maxLines = TITLE_LINES,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = TITLE_SIDE_PADDING),
-          )
+    PullToRefreshBox(
+      isRefreshing = isRefreshing,
+      state = remember { PullToRefreshState() },
+      onRefresh = onRefresh,
+      enabled = uiState is TimelineUiState.Loaded,
+    ) {
+      TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
+        item {
+          ListHeader {
+            Text(
+              text = title,
+              maxLines = TITLE_LINES,
+              overflow = TextOverflow.Ellipsis,
+              modifier = Modifier.padding(horizontal = TITLE_SIDE_PADDING),
+            )
+          }
         }
+        if (onPickDay != null && offersDays) item { PickDayButton(onPickDay) }
+        assetGridItems(
+          uiState = uiState,
+          emptyMessageRes = emptyMessageRes,
+          onAssetClick = onAssetClick,
+          onLoadMore = onLoadMore,
+          onRetry = onRetry,
+          onGoToSettings = onGoToSettings,
+        )
       }
-      if (onPickDay != null && offersDays) item { PickDayButton(onPickDay) }
-      assetGridItems(
-        uiState = uiState,
-        emptyMessageRes = emptyMessageRes,
-        onAssetClick = onAssetClick,
-        onLoadMore = onLoadMore,
-        onRetry = onRetry,
-        onGoToSettings = onGoToSettings,
-      )
     }
     if (uiState is TimelineUiState.Loaded) {
       val rowsAbove = listOf(true, offersDays, uiState.isFromCache).count { it }

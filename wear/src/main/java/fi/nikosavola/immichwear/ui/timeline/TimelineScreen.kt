@@ -19,6 +19,7 @@ fun TimelineScreen(
   onNavigateToSettings: () -> Unit,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
   AssetGridScreen(
     title =
       until?.let { formatDay(LocalContext.current, it) } ?: stringResource(R.string.timeline_title),
@@ -27,6 +28,8 @@ fun TimelineScreen(
     onAssetClick = onAssetClick,
     onLoadMore = viewModel::loadMore,
     onRetry = viewModel::load,
+    isRefreshing = isRefreshing,
+    onRefresh = viewModel::refresh,
     onGoToSettings = onNavigateToSettings,
     onPickDay = onPickDay,
   )

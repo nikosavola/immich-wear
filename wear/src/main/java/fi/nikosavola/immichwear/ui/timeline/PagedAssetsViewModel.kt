@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.stateIn
@@ -27,6 +28,9 @@ class PagedAssetsViewModel(
 ) : ViewModel() {
   private val fetched = MutableStateFlow<TimelineUiState>(TimelineUiState.Loading)
   private val removedIds = MutableStateFlow(emptySet<String>())
+  private val mutableIsRefreshing = MutableStateFlow(false)
+  val isRefreshing: StateFlow<Boolean> = mutableIsRefreshing.asStateFlow()
+
   val uiState: StateFlow<TimelineUiState> =
     combine(fetched, removedIds) { state, removed ->
         if (state is TimelineUiState.Loaded && removed.isNotEmpty()) {
@@ -50,6 +54,21 @@ class PagedAssetsViewModel(
     fetched.value = TimelineUiState.Loading
     removedIds.value = emptySet()
     fetched.value = loadPagedAssets(page = null, existing = emptyList(), fetch = fetch)
+  }
+
+  /** Fetches the list again from its start, while the photos that are there stay. */
+  fun refresh(): Job = viewModelScope.launch {
+    mutableIsRefreshing.value = true
+    val latest = loadPagedAssets(page = null, existing = emptyList(), fetch = fetch)
+    fetched.update { shown ->
+      if (latest is TimelineUiState.Error && shown is TimelineUiState.Loaded) {
+        shown.copy(isFromCache = true)
+      } else {
+        removedIds.value = emptySet()
+        latest
+      }
+    }
+    mutableIsRefreshing.value = false
   }
 
   /** No-op if already loading, or if the previous page was the last one. */
