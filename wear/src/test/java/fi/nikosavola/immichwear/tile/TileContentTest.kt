@@ -28,7 +28,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -176,13 +175,15 @@ class TileContentTest {
       photos()
     }
 
-    val request = controller.get().requestTile()
-    val unanswered = controller.get().requestTile()
+    val unanswered = List(2) { controller.get().requestTile() }
     controller.destroy()
     hold.countDown()
 
-    assertThrows(CancellationException::class.java) { unanswered.get(1, TimeUnit.SECONDS) }
-    assertTrue(request.isCancelled)
+    for (request in unanswered) {
+      assertThrows(CancellationException::class.java) {
+        request.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+      }
+    }
     val tile = service().requestTile().get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
     assertEquals(string(R.string.timeline_empty), message(tile))
   }
