@@ -282,7 +282,8 @@ class ImmichRepositoryTest {
     }
 
     assertEquals(
-      """{"size":30,"order":"desc","page":2,"takenBefore":"2024-06-03T21:00:00Z"}""",
+      """{"size":30,"order":"desc","page":2,"takenBefore":"2024-06-03T21:00:00Z",""" +
+        """"visibility":"timeline"}""",
       immich.takeRequest().body.readUtf8(),
     )
   }
