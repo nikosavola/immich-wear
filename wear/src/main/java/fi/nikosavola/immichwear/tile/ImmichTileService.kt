@@ -1,7 +1,6 @@
 package fi.nikosavola.immichwear.tile
 
 import android.graphics.Bitmap
-import android.graphics.Matrix
 import androidx.concurrent.futures.SuspendToFutureAdapter
 import androidx.wear.protolayout.LayoutElementBuilders
 import androidx.wear.protolayout.ResourceBuilders
@@ -9,9 +8,6 @@ import androidx.wear.protolayout.TimelineBuilders
 import androidx.wear.tiles.RequestBuilders
 import androidx.wear.tiles.TileBuilders
 import androidx.wear.tiles.TileService
-import coil3.BitmapImage
-import coil3.request.ImageRequest
-import coil3.request.SuccessResult
 import com.google.common.util.concurrent.ListenableFuture
 import fi.nikosavola.immichwear.ImmichApp
 import fi.nikosavola.immichwear.R
@@ -19,7 +15,6 @@ import fi.nikosavola.immichwear.data.ImmichError
 import fi.nikosavola.immichwear.data.ImmichResult
 import fi.nikosavola.immichwear.data.api.AssetThumbnailSize
 import fi.nikosavola.immichwear.data.api.dto.AssetDto
-import fi.nikosavola.immichwear.data.api.thumbnailUrl
 import fi.nikosavola.immichwear.di.AppContainer
 import fi.nikosavola.immichwear.ui.detail.photoName
 import fi.nikosavola.immichwear.ui.errorMessage
@@ -36,19 +31,6 @@ import kotlinx.coroutines.cancel
 private val FRESHNESS_INTERVAL_MILLIS = TimeUnit.HOURS.toMillis(1)
 private const val TILE_IMAGE_SIZE_PX = 300
 private const val PHOTO_RESOURCE_ID_PREFIX = "photo:"
-
-// The server's thumbnail isn't guaranteed to be square, and the tile's InlineImageResource has one
-// fixed width/height, so crop to the largest centered square (a "zoomed to fill" crop, not a
-// stretch).
-// Crop and scale in one pass so no unscaled intermediate crop is allocated.
-internal fun centerCropSquareScaled(bitmap: Bitmap, sizePx: Int): Bitmap {
-  val side = minOf(bitmap.width, bitmap.height)
-  val x = (bitmap.width - side) / 2
-  val y = (bitmap.height - side) / 2
-  val scale = sizePx.toFloat() / side
-  val matrix = Matrix().apply { setScale(scale, scale) }
-  return Bitmap.createBitmap(bitmap, x, y, side, side, matrix, true)
-}
 
 /**
  * A swipeable Tile surface showing a random favorited photo (or, absent any favorites, a random
@@ -92,12 +74,11 @@ class ImmichTileService : TileService() {
     if (version.startsWith(PHOTO_RESOURCE_ID_PREFIX)) {
       // The image loader only knows the server and its key once the settings were read.
       val _ = appContainer.settingsStore.currentSettings()
-      val photo = loadThumbnail(appContainer, version.removePrefix(PHOTO_RESOURCE_ID_PREFIX))
+      val photo = loadPhoto(appContainer, version.removePrefix(PHOTO_RESOURCE_ID_PREFIX))
       if (photo != null) {
-        val square = centerCropSquareScaled(photo, TILE_IMAGE_SIZE_PX)
         resources.addIdToImageMapping(
           version,
-          inlineImage(toRgb565Bytes(square), TILE_IMAGE_SIZE_PX),
+          inlineImage(toRgb565Bytes(photo), TILE_IMAGE_SIZE_PX),
         )
       }
     }
@@ -110,7 +91,7 @@ class ImmichTileService : TileService() {
       val message = getString(R.string.home_not_connected)
       return tile(messageLayout(this, message, startDestination = ImmichRoutes.SETTINGS))
     }
-    return when (val picked = pickRandomAsset(appContainer)) {
+    return when (val picked = appContainer.repository.randomPhoto()) {
       is ImmichResult.Success -> assetTile(appContainer, picked.value)
       is ImmichResult.Failure -> errorTile(picked.error)
     }
@@ -131,7 +112,7 @@ class ImmichTileService : TileService() {
       asset == null -> {
         tile(messageLayout(this, getString(R.string.timeline_empty)))
       }
-      loadThumbnail(appContainer, asset.id) == null -> {
+      loadPhoto(appContainer, asset.id) == null -> {
         tile(messageLayout(this, getString(R.string.error_offline)))
       }
       else -> {
@@ -141,12 +122,7 @@ class ImmichTileService : TileService() {
             this,
             resourceId,
             description = photoName(this, asset),
-            startDestination =
-              if (asset.isFavorite) {
-                ImmichRoutes.assetDetailFromFavorites(asset.id)
-              } else {
-                ImmichRoutes.assetDetailFromTimeline(asset.id)
-              },
+            startDestination = routeOf(asset),
           ),
           resourcesVersion = resourceId,
         )
@@ -162,22 +138,6 @@ class ImmichTileService : TileService() {
       ),
     )
 
-  // Null for an empty library.
-  private suspend fun pickRandomAsset(appContainer: AppContainer): ImmichResult<AssetDto?> {
-    val favorites = appContainer.repository.favorites()
-    if (favorites is ImmichResult.Success && favorites.value.items.isNotEmpty()) {
-      return ImmichResult.Success(favorites.value.items.random())
-    }
-    return when (val recent = appContainer.repository.timeline()) {
-      is ImmichResult.Success -> ImmichResult.Success(recent.value.items.randomOrNull())
-      is ImmichResult.Failure -> recent
-    }
-  }
-
-  private suspend fun loadThumbnail(appContainer: AppContainer, assetId: String): Bitmap? {
-    val request =
-      ImageRequest.Builder(this).data(thumbnailUrl(assetId, AssetThumbnailSize.THUMBNAIL)).build()
-    val result = appContainer.imageLoader.execute(request)
-    return ((result as? SuccessResult)?.image as? BitmapImage)?.bitmap
-  }
+  private suspend fun loadPhoto(appContainer: AppContainer, assetId: String): Bitmap? =
+    appContainer.loadSquare(this, assetId, AssetThumbnailSize.THUMBNAIL, TILE_IMAGE_SIZE_PX)
 }

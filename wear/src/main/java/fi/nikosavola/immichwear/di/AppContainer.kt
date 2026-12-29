@@ -14,6 +14,7 @@ import fi.nikosavola.immichwear.data.ImmichRepository
 import fi.nikosavola.immichwear.data.SettingsStore
 import fi.nikosavola.immichwear.data.api.createImmichClients
 import fi.nikosavola.immichwear.tile.ImmichTileService
+import fi.nikosavola.immichwear.tile.PhotoComplicationService
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -67,5 +68,6 @@ class AppContainer(context: Context, apiKeyCipher: ApiKeyCipher = AndroidKeystor
     imageLoader.memoryCache?.clear()
     withContext(Dispatchers.IO) { imageLoader.diskCache?.clear() }
     TileService.getUpdater(context).requestUpdate(ImmichTileService::class.java)
+    PhotoComplicationService.requestUpdate(context)
   }
 }

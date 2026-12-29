@@ -31,6 +31,8 @@
         <item quantity="other">%d years ago</item>
     </plurals>
 
+    <string name="complication_label">Random photo</string>
+
     <string name="timeline_title">All photos</string>
     <string name="timeline_empty">No photos yet.</string>
     <string name="timeline_empty_until">No photos from this day or before.</string>

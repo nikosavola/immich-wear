@@ -82,6 +82,7 @@ Either way, sign-in happens exactly once - after that, the watch app works entir
 - Swipe to reveal EXIF details and toggle favorite
 - A tile showing a random favorite, or a random recent photo if you have no favorites, that opens
   when tapped
+- The same on the watch face, as a complication: a small photo, or one that fills the face
 - One-handed use on watches with Wear OS 7 gestures: a double pinch scrolls and goes to the next
   photo
 - Phone companion app for credential-free setup on the watch (see [Configuration](#configuration))

@@ -1,6 +1,6 @@
 # Immich Wear privacy policy
 
-Effective 8 December 2026.
+Effective 30 December 2026.
 
 Immich Wear is two apps, a watch app and a phone companion. This policy describes what they do
 with your information.
@@ -14,7 +14,11 @@ Layer. The phone app does not keep them after the transfer.
 The watch app stores your server address, your account email as reported by your server, and your
 API key. The API key is encrypted with a key held in the Android Keystore. The watch app then asks
 your server for your photos, albums, favorites and memories, and shows them. When you favorite or
-unfavorite a photo, it tells your server.
+unfavorite a photo, it tells your server. When you search, the words go to your server. You enter them
+with the voice input or keyboard of the watch, which have their own privacy policy.
+
+If you choose the app's photo for your watch face, the watch app hands a photo and its date to that
+watch face, which can be an app of another developer. Archived photos are left out.
 
 To open faster and to work briefly without a connection, the watch app keeps a short list of recent
 photo records and the thumbnails and photos you looked at in its cache. Signing out clears the
@@ -29,7 +33,7 @@ it and does not receive anything from it.
 - They do not send your data to the developer.
 - They have no accounts and no servers of their own.
 - They do not use analytics, advertising, crash reporting or any other telemetry.
-- They do not share your data with anyone.
+- They do not share your data with anyone, apart from the photo that you put on a watch face.
 - They do not work without an Immich server you provide.
 
 ## Network traffic

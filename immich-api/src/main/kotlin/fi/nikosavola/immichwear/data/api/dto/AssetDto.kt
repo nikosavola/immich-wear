@@ -19,6 +19,8 @@ public data class AssetDto(
   val type: AssetTypeEnum,
   val originalFileName: String,
   val isFavorite: Boolean = false,
+  // One of the VISIBILITY constants, or others such as "hidden".
+  val visibility: String? = null,
   // Preferred over fileCreatedAt for display: already adjusted to the timezone the photo was
   // taken in, matching what the Immich mobile/web clients show.
   val localDateTime: String,
