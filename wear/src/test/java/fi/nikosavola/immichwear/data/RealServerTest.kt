@@ -52,7 +52,7 @@ class RealServerTest {
   }
 
   @Test
-  fun `all photos come in pages, newest first`() {
+  fun `all photos but the archived one come in pages, newest first`() {
     val first = ask { timeline() }
     val second = ask { timeline(first.nextPage) }
 
@@ -88,11 +88,19 @@ class RealServerTest {
   }
 
   @Test
-  fun `an album lists its photos`() {
-    val album = ask { albums() }.single()
+  fun `an album lists its photos, also an archived one`() {
+    val album = ask { albums() }.single { it.albumName == "Trip" }
 
-    assertEquals("Trip" to 4, album.albumName to album.assetCount)
-    assertEquals(4, ask { albumAssets(album.id) }.items.size)
+    assertEquals(5, album.assetCount)
+    assertEquals(5, ask { albumAssets(album.id) }.items.size)
+  }
+
+  @Test
+  fun `an album of someone else lists their photos`() {
+    val album = ask { albums() }.single { it.albumName == "Shared" }
+
+    assertEquals(2, album.assetCount)
+    assertEquals(2, ask { albumAssets(album.id) }.items.size)
   }
 
   @Test
@@ -104,8 +112,8 @@ class RealServerTest {
   }
 
   @Test
-  fun `the statistics count the photos`() {
-    assertEquals(PHOTOS, ask { assetStatistics() }.images)
+  fun `the statistics count the photos, also the archived one`() {
+    assertEquals(PHOTOS + 1, ask { assetStatistics() }.images)
   }
 
   @Test

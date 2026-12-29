@@ -58,7 +58,7 @@ def call(
     request = urllib.request.Request(f"{URL}/api{path}", body or None, headers, method=method)
     try:
         with urllib.request.urlopen(request) as response:
-            answer = response.read()
+            answer = response.read() or b"null"
     except urllib.error.HTTPError as error:
         sys.exit(f"{method} {path}: {error.code} {error.read().decode()}")
     return json.loads(answer)
@@ -119,6 +119,17 @@ def upload(token: str, index: int, taken: datetime) -> str:
     return call("POST", "/assets", token, body, f"multipart/form-data; boundary={boundary}")["id"]
 
 
+def share_album(token: str, taken: datetime) -> None:
+    """Another person's album with two of their photos, for the account of [token] to look at."""
+    friend = {"email": "friend@example.org", "password": uuid.uuid4().hex}
+    post("/admin/users", token, name="Friend", **friend)
+    friends_token = post("/auth/login", **friend)["accessToken"]
+    ids = [upload(friends_token, 100 + i, taken - timedelta(days=100 + i)) for i in range(2)]
+    me = call("GET", "/users/me", token)["id"]
+    viewer = [{"userId": me, "role": "viewer"}]
+    post("/albums", friends_token, albumName="Shared", assetIds=ids, albumUsers=viewer)
+
+
 def fill() -> str:
     account = {"email": "test@example.org", "password": uuid.uuid4().hex}
     post("/auth/admin-sign-up", name="Test", **account)
@@ -126,7 +137,12 @@ def fill() -> str:
 
     today = datetime.now(UTC).replace(hour=0, minute=30, second=0, microsecond=0)
     ids = [upload(token, i, today - timedelta(days=i)) for i in range(PHOTOS)]
-    post("/albums", token, albumName="Trip", assetIds=ids[3:7])
+    # Newer than all others, or a list that wrongly has it could end before it.
+    archived = upload(token, PHOTOS, today + timedelta(minutes=10))
+    archive = json.dumps({"ids": [archived], "visibility": "archive"}).encode()
+    call("PUT", "/assets", token, archive)
+    post("/albums", token, albumName="Trip", assetIds=[*ids[3:7], archived])
+    share_album(token, today)
     post(
         "/memories",
         token,

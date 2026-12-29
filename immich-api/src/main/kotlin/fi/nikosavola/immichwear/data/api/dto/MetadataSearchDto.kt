@@ -16,7 +16,12 @@ public data class MetadataSearchRequest(
   val isFavorite: Boolean? = null,
   // An ISO 8601 date and time with its offset or Z. Null (no filter) starts at the newest photo.
   val takenBefore: String? = null,
+  // Null finds all but the locked photos, so also archived ones and the videos of live photos.
+  val visibility: String? = null,
 )
+
+/** The [MetadataSearchRequest.visibility] of what Immich shows on its own page of all photos. */
+public const val VISIBILITY_TIMELINE: String = "timeline"
 
 @Serializable public data class SearchMetadataResponse(val assets: SearchAssetResponse)
 

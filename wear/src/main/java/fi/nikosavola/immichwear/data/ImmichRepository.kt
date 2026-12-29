@@ -9,6 +9,7 @@ import fi.nikosavola.immichwear.data.api.dto.MemoryDto
 import fi.nikosavola.immichwear.data.api.dto.MetadataSearchRequest
 import fi.nikosavola.immichwear.data.api.dto.UpdateAssetRequest
 import fi.nikosavola.immichwear.data.api.dto.UserDto
+import fi.nikosavola.immichwear.data.api.dto.VISIBILITY_TIMELINE
 import java.io.IOException
 import java.time.LocalDate
 import java.time.ZoneId
@@ -120,9 +121,13 @@ class ImmichRepository(
    * [cachedFirstPage].
    */
   suspend fun timeline(page: Int? = null, until: LocalDate? = null): ImmichResult<TimelinePage> {
-    if (until == null) return cachedFirstPage(CachedList.TIMELINE, page) { search(page) }
+    if (until == null) {
+      return cachedFirstPage(CachedList.TIMELINE, page) {
+        search(page, visibility = VISIBILITY_TIMELINE)
+      }
+    }
     val endOfDay = until.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant()
-    return search(page, takenBefore = "$endOfDay")
+    return search(page, takenBefore = "$endOfDay", visibility = VISIBILITY_TIMELINE)
   }
 
   private suspend fun search(
@@ -130,6 +135,7 @@ class ImmichRepository(
     albumIds: List<String>? = null,
     isFavorite: Boolean? = null,
     takenBefore: String? = null,
+    visibility: String? = null,
   ): ImmichResult<TimelinePage> = configured {
     val request =
       MetadataSearchRequest(
@@ -138,6 +144,7 @@ class ImmichRepository(
         page = page,
         isFavorite = isFavorite,
         takenBefore = takenBefore,
+        visibility = visibility,
       )
     val found = api.searchMetadata(request).assets
     TimelinePage(items = found.items, nextPage = found.nextPage?.toIntOrNull())
@@ -150,7 +157,8 @@ class ImmichRepository(
    */
   suspend fun latestAsset(): ImmichResult<AssetDto?> {
     val result = configured {
-      api.searchMetadata(MetadataSearchRequest(size = 1)).assets.items.firstOrNull()
+      val request = MetadataSearchRequest(size = 1, visibility = VISIBILITY_TIMELINE)
+      api.searchMetadata(request).assets.items.firstOrNull()
     }
     if (result is ImmichResult.Failure && result.error.looksOffline) {
       val cached = loadCached(CachedList.TIMELINE)?.firstOrNull()
