@@ -21,6 +21,7 @@ import fi.nikosavola.immichwear.data.api.dto.MetadataSearchRequest
 import fi.nikosavola.immichwear.data.api.dto.SearchAssetResponse
 import fi.nikosavola.immichwear.data.api.dto.SearchMetadataResponse
 import fi.nikosavola.immichwear.data.api.dto.ServerVersionResponse
+import fi.nikosavola.immichwear.data.api.dto.SmartSearchRequest
 import fi.nikosavola.immichwear.data.api.dto.UpdateAssetRequest
 import fi.nikosavola.immichwear.data.api.dto.UserDto
 import fi.nikosavola.immichwear.data.api.immichJson
@@ -77,10 +78,16 @@ internal class DemoServer {
   /** Set for pictures that the server hasn't made yet, while it answers everything else. */
   @Volatile var lacksPictures = false
 
+  /** Set for a server whose machine learning is turned off. */
+  @Volatile var lacksSearch = false
+
   private val newest: LocalDateTime = LocalDate.now().atTime(9, 41)
   val library: List<AssetDto> =
     List(PHOTOS) { index -> asset(index, newest.minusHours(index * 7L)) } +
       List(OLD_PHOTOS) { asset(FIRST_OLD_PHOTO + it, newest.minusYears(1).minusDays(it.toLong())) }
+
+  /** What a search finds, which is in no order of time. */
+  val beachPhotos: List<AssetDto> = listOf(70, 12, 41, 3, 88, 25).map(library::get)
 
   private val albums =
     listOf(
@@ -147,6 +154,8 @@ internal class DemoServer {
       path == "server/version" -> json(ServerVersionResponse(major = 3, minor = 4, patch = 3))
       path == "users/me" -> json(UserDto(id = "u1", email = DEMO_EMAIL))
       path == "search/metadata" -> json(search(request.decode()))
+      path == "search/smart" && lacksSearch -> MockResponse().setResponseCode(400)
+      path == "search/smart" -> json(find(request.decode()))
       path == "albums" -> json(albums)
       path == "memories" -> json(memories)
       request.method == "PUT" -> setFavorite(id, request.decode<UpdateAssetRequest>().isFavorite)
@@ -175,6 +184,11 @@ internal class DemoServer {
     val items = all.drop(from).take(request.size).map { it.current() }
     val next = (page + 1).takeIf { from + request.size < all.size }
     return SearchMetadataResponse(SearchAssetResponse(items, next?.toString()))
+  }
+
+  private fun find(request: SmartSearchRequest): SearchMetadataResponse {
+    val found = if ("beach" in request.query) beachPhotos else emptyList()
+    return SearchMetadataResponse(SearchAssetResponse(found.map { it.current() }))
   }
 
   private fun AssetDto.takenBefore(limit: String?): Boolean {

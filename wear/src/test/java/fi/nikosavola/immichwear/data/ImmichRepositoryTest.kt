@@ -378,6 +378,48 @@ class ImmichRepositoryTest {
     assertEquals("""{"size":30,"order":"desc","isFavorite":true}""", recorded.body.readUtf8())
   }
 
+  private fun answerSearch(nextPage: Int?) =
+    immich.server.enqueue(
+      MockResponse()
+        .setBody("""{"assets": {"items": [], "nextPage": ${nextPage?.let { "\"$it\"" }}}}"""),
+    )
+
+  @Test
+  fun `a description is searched for in the language of the watch`() = runTest {
+    immich.connect()
+    answerSearch(nextPage = 3)
+
+    val result = immich.repository.photosLike("sunset / 50% \"sea\"", page = 2)
+
+    assertEquals(ImmichResult.Success(TimelinePage(emptyList(), nextPage = 3)), result)
+    val recorded = immich.takeRequest()
+    assertEquals("/api/search/smart", recorded.path)
+    assertEquals(
+      """{"query":"sunset / 50% \"sea\"","size":30,"page":2,"language":"en-US"}""",
+      recorded.body.readUtf8(),
+    )
+  }
+
+  @Test
+  fun `a search ends before the photos that have nothing to do with it`() = runTest {
+    immich.connect()
+    answerSearch(nextPage = LAST_SEARCH_PAGE + 1)
+
+    val result = immich.repository.photosLike("sunset", LAST_SEARCH_PAGE)
+
+    assertEquals(ImmichResult.Success(TimelinePage(emptyList(), nextPage = null)), result)
+  }
+
+  @Test
+  fun `a server without machine learning is told apart from other failures`() = runTest {
+    immich.connect()
+    for ((code, error) in
+      listOf(400 to ImmichError.SearchTurnedOff, 500 to ImmichError.Http(500))) {
+      immich.server.enqueue(MockResponse().setResponseCode(code))
+      assertEquals(ImmichResult.Failure(error), immich.repository.photosLike("sunset"))
+    }
+  }
+
   @Test
   fun `assetStatistics parses the photo and video counts`() = runTest {
     immich.server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))

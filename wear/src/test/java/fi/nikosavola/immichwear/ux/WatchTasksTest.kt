@@ -1,6 +1,9 @@
 package fi.nikosavola.immichwear.ux
 
+import android.app.Activity
+import android.app.RemoteInput
 import android.content.Intent
+import android.os.Bundle
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.click
@@ -13,6 +16,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.wear.input.RemoteInputIntentHelper
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
 import fi.nikosavola.immichwear.TestImmichApp
@@ -35,6 +39,7 @@ import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -172,6 +177,59 @@ abstract class WatchTasksTest(private val screen: String, private val font: Floa
     journey.back()
     settle()
     assertTrue(journey.isShown(nameOf(server.library.first())))
+  }
+
+  @Test
+  fun `find the photos of a beach by saying so`() {
+    openApp()
+    journey.tap(Regex("Search"))
+    describe("a day at the beach")
+    journey.await(Regex("a day at the beach"))
+    val (first, second) = server.beachPhotos
+    journey.tap(nameOf(first))
+    nextPhoto(second)
+    journey.finish("describe-a-photo")
+  }
+
+  @Test
+  fun `a search that wasn't understood is said again, and back leads home`() {
+    openApp()
+    journey.tap(Regex("Search"))
+    describe("a day at the peach")
+    journey.await(Regex("No photos found"))
+    journey.tap(Regex("New search"))
+    describe("a day at the beach")
+    journey.await(nameOf(server.beachPhotos.first()))
+    journey.finish("describe-again")
+    journey.back()
+    settle()
+    journey.await(Regex("Albums"))
+  }
+
+  @Test
+  fun `a search without words changes nothing`() {
+    openApp()
+    for (words in listOf(null, "  ")) {
+      journey.tap(Regex("Search"))
+      describe(words)
+      journey.await(Regex("Search"))
+    }
+  }
+
+  // Answers the watch's own input, or cancels it without [words].
+  private fun describe(words: String?) {
+    val activity = shadowOf(rule.activity)
+    val request = checkNotNull(activity.nextStartedActivityForResult).intent
+    val input = RemoteInputIntentHelper.getRemoteInputsExtra(request)!!.single()
+    val answer = Intent()
+    RemoteInput.addResultsToIntent(
+      arrayOf(input),
+      answer,
+      Bundle().apply { putCharSequence(input.resultKey, words) },
+    )
+    val code = if (words == null) Activity.RESULT_CANCELED else Activity.RESULT_OK
+    rule.runOnUiThread { activity.receiveResult(request, code, answer.takeIf { words != null }) }
+    settle()
   }
 
   // The picker starts on the year, at today or at the day of the list.
@@ -436,6 +494,13 @@ abstract class WatchTasksTest(private val screen: String, private val font: Floa
     pickOneYearBack()
     sweep.walk("empty-day", maxSwipes = 0)
     repeat(3) { journey.back() }
+    journey.tap(Regex("Search"))
+    describe("the whole family on the beach in the evening sun")
+    sweep.walk("search")
+    journey.tap(Regex("New search"))
+    describe("a unicorn")
+    sweep.walk("search-empty", maxSwipes = 0)
+    journey.back()
     journey.tap(Regex("Latest photo"))
     settle()
     sweep.walk("photo", maxSwipes = 0)
@@ -467,6 +532,11 @@ abstract class WatchTasksTest(private val screen: String, private val font: Floa
   fun `the screens for trouble are as readable as the others`() {
     val sweep = ScreenSweep(rule, File("build/screen-sweep/$name"), round = true, settle = ::settle)
     openApp()
+    server.lacksSearch = true
+    journey.tap(Regex("Search"))
+    describe("beach")
+    sweep.walk("search-turned-off")
+    journey.back()
     server.isDown = true
     journey.tap(Regex("Latest photo"))
     settle()

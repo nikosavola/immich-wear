@@ -1,5 +1,6 @@
 package fi.nikosavola.immichwear.ui.timeline
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -42,7 +43,6 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.PullToRefreshBox
 import androidx.wear.compose.material3.PullToRefreshState
 import androidx.wear.compose.material3.Text
-import fi.nikosavola.immichwear.R
 import fi.nikosavola.immichwear.ui.ListScaffold
 import fi.nikosavola.immichwear.ui.detail.formatTakenOn
 import kotlinx.coroutines.delay
@@ -56,9 +56,16 @@ private const val DATE_LINGER_MILLIS = 800L
 private const val DATE_BACKGROUND_ALPHA = 0.7f
 private val DATE_TOP = 8.dp
 
+/** What a grid offers to do besides opening a photo. */
+class GridAction(
+  @param:DrawableRes val icon: Int,
+  @param:StringRes val label: Int,
+  val onClick: () -> Unit,
+)
+
 /**
- * A titled grid of photos that loads more while it scrolls, and tells how far back it is. With
- * [onPickDay] it offers to jump to another day.
+ * A titled grid of photos that loads more while it scrolls. A list in the order of time tells how
+ * far back it is. The [action] is offered above the photos.
  */
 @Composable
 fun AssetGridScreen(
@@ -71,12 +78,14 @@ fun AssetGridScreen(
   onGoToSettings: () -> Unit,
   isRefreshing: Boolean,
   onRefresh: () -> Unit,
-  onPickDay: (() -> Unit)? = null,
+  action: GridAction? = null,
+  isByTime: Boolean = true,
+  titleLines: Int = TITLE_LINES,
 ) {
   // A list keeps its place when rows arrive, which would leave a tall title under the clock.
   val listState = key(uiState is TimelineUiState.Loaded) { rememberTransformingLazyColumnState() }
   LoadMoreNearEnd(listState, uiState, onLoadMore)
-  val offersDays = onPickDay != null && uiState !is TimelineUiState.Error
+  val shownAction = action.takeIf { uiState !is TimelineUiState.Error }
 
   ListScaffold(listState) { contentPadding ->
     PullToRefreshBox(
@@ -90,13 +99,13 @@ fun AssetGridScreen(
           ListHeader {
             Text(
               text = title,
-              maxLines = TITLE_LINES,
+              maxLines = titleLines,
               overflow = TextOverflow.Ellipsis,
               modifier = Modifier.padding(horizontal = TITLE_SIDE_PADDING),
             )
           }
         }
-        if (onPickDay != null && offersDays) item { PickDayButton(onPickDay) }
+        if (shownAction != null) item { ActionButton(shownAction) }
         assetGridItems(
           uiState = uiState,
           emptyMessageRes = emptyMessageRes,
@@ -107,28 +116,28 @@ fun AssetGridScreen(
         )
       }
     }
-    if (uiState is TimelineUiState.Loaded) {
-      val rowsAbove = listOf(true, offersDays, uiState.isFromCache).count { it }
+    if (isByTime && uiState is TimelineUiState.Loaded) {
+      val rowsAbove = listOf(true, shownAction != null, uiState.isFromCache).count { it }
       DateWhileScrolling(listState, uiState, rowsAbove)
     }
   }
 }
 
 @Composable
-private fun PickDayButton(onClick: () -> Unit) {
+private fun ActionButton(action: GridAction) {
   Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
     CompactButton(
-      onClick = onClick,
+      onClick = action.onClick,
       colors = ButtonDefaults.filledTonalButtonColors(),
       icon = {
         Icon(
-          painterResource(R.drawable.ic_calendar),
+          painterResource(action.icon),
           contentDescription = null,
           modifier = Modifier.size(CompactButtonDefaults.ExtraSmallIconSize),
         )
       },
     ) {
-      Text(stringResource(R.string.timeline_go_to_date))
+      Text(stringResource(action.label))
     }
   }
 }

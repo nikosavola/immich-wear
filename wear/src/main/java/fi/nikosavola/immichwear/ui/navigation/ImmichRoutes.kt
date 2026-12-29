@@ -20,8 +20,9 @@ object ImmichRoutes {
   const val ALBUM_DETAIL_PATTERN = "albumDetail/{albumId}?name={albumName}"
 
   // `source` tells AssetDetailDestination which paginated list to re-query for the sibling assets
-  // used by next/previous paging - "timeline", "until:<day>", "favorites", "memory", or
-  // "album:<albumId>" for a specific album's grid. See fetchPageFor in NavGraph.kt.
+  // used by next/previous paging - "timeline", "until:<day>", "favorites", "memory",
+  // "search:<description>" (see SearchRoutes), or "album:<albumId>" for a specific album's grid.
+  // See fetchPageFor in NavGraph.kt.
   const val ASSET_DETAIL_PATTERN = "assetDetail/{source}/{assetId}"
   const val SOURCE_TIMELINE = "timeline"
   const val SOURCE_FAVORITES = "favorites"
@@ -65,5 +66,5 @@ object ImmichRoutes {
    */
   fun fromTile(extra: String?): String? = extra?.takeIf { it == SETTINGS || TILE_PHOTO.matches(it) }
 
-  private fun assetDetail(source: String, assetId: String) = "assetDetail/$source/$assetId"
+  internal fun assetDetail(source: String, assetId: String) = "assetDetail/$source/$assetId"
 }

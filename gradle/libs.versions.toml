@@ -3,6 +3,7 @@ agp = "9.7.0-alpha01"
 kotlin = "2.5.0"
 wear-compose = "1.8.0-beta01"
 wear-tiles = "1.6.2"
+wear-input = "1.2.0"
 wear-protolayout = "1.4.2"
 coroutines = "1.12.0-rc01"
 serialization-json = "1.13.0"
@@ -43,6 +44,7 @@ wear-compose-material3 = { group = "androidx.wear.compose", name = "compose-mate
 wear-compose-foundation = { group = "androidx.wear.compose", name = "compose-foundation", version.ref = "wear-compose" }
 wear-compose-navigation = { group = "androidx.wear.compose", name = "compose-navigation", version.ref = "wear-compose" }
 androidx-concurrent-futures-ktx = { group = "androidx.concurrent", name = "concurrent-futures-ktx", version.ref = "androidx-concurrent" }
+wear-input = { group = "androidx.wear", name = "wear-input", version.ref = "wear-input" }
 wear-tiles = { group = "androidx.wear.tiles", name = "tiles", version.ref = "wear-tiles" }
 wear-protolayout-core = { group = "androidx.wear.protolayout", name = "protolayout", version.ref = "wear-protolayout" }
 
