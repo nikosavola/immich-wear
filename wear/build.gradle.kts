@@ -162,6 +162,7 @@ dependencies {
   implementation(libs.wear.compose.navigation)
   implementation(libs.wear.input)
   implementation(libs.wear.tiles)
+  implementation(libs.wear.complications.data.source)
   implementation(libs.androidx.concurrent.futures.ktx)
   implementation(libs.wear.protolayout.core)
 

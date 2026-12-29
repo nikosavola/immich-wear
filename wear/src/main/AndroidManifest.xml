@@ -54,6 +54,23 @@
                 android:resource="@drawable/tile_preview" />
         </service>
 
+        <service
+            android:name=".tile.PhotoComplicationService"
+            android:exported="true"
+            android:icon="@drawable/ic_photos"
+            android:label="@string/complication_label"
+            android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter>
+                <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+            </intent-filter>
+            <meta-data
+                android:name="android.support.wearable.complications.SUPPORTED_TYPES"
+                android:value="PHOTO_IMAGE,SMALL_IMAGE" />
+            <meta-data
+                android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
+                android:value="3600" />
+        </service>
+
         <!-- PhoneLoginListenerService (phone-companion login over the Wear OS Data Layer, which
              needs Google Play Services) is declared in src/googlePlayServices/AndroidManifest.xml
              instead of here: the "fdroid" flavor, which also builds from src/main, must stay

@@ -23,6 +23,9 @@ public data class MetadataSearchRequest(
 /** The [MetadataSearchRequest.visibility] of what Immich shows on its own page of all photos. */
 public const val VISIBILITY_TIMELINE: String = "timeline"
 
+/** Out of the way, but still among the favorites and in albums. */
+public const val VISIBILITY_ARCHIVE: String = "archive"
+
 @Serializable public data class SearchMetadataResponse(val assets: SearchAssetResponse)
 
 @Serializable
