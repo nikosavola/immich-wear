@@ -44,6 +44,11 @@ def start(version: str) -> None:
             (folder / target).write_bytes(response.read())
     with (folder / ".env").open("a") as env:
         env.write(f"\nIMMICH_VERSION={version}\nIMMICH_MACHINE_LEARNING_ENABLED=false\n")
+    # The database refuses to run in a folder that Docker shares with a Mac.
+    (folder / "docker-compose.override.yml").write_text(
+        "services:\n  database:\n    volumes: [database:/var/lib/postgresql/data]\n"
+        "volumes:\n  database:\n"
+    )
     # Its database and cache come along, the machine learning doesn't.
     command = ["docker", "compose", "up", "--detach", "--quiet-pull", "immich-server"]
     subprocess.run(command, cwd=folder, check=True, stdout=sys.stderr)
