@@ -44,6 +44,7 @@ class HomeActions(
   val onLatestPhoto: () -> Unit,
   val onMemories: () -> Unit,
   val onAllPhotos: () -> Unit,
+  val onSearch: () -> Unit,
   val onAlbums: () -> Unit,
   val onFavorites: () -> Unit,
   val onSettings: () -> Unit,
@@ -158,16 +159,25 @@ private fun TransformingLazyColumnScope.browseItems(
           name = R.string.timeline_title,
           onClick = actions.onAllPhotos,
         ),
+        BigButton(R.drawable.ic_favorite, R.string.favorites_title, onClick = actions.onFavorites),
+      ),
+      SurfaceTransformation(transformationSpec),
+      Modifier.fillMaxWidth().transformedHeight(this, transformationSpec),
+    )
+  }
+  item(key = "search") {
+    BigButtonRow(
+      listOf(
+        BigButton(R.drawable.ic_search, R.string.search_title, onClick = actions.onSearch),
         BigButton(R.drawable.ic_albums, R.string.albums_title, onClick = actions.onAlbums),
       ),
       SurfaceTransformation(transformationSpec),
       Modifier.fillMaxWidth().transformedHeight(this, transformationSpec),
     )
   }
-  item(key = "favorites") {
+  item(key = "settings") {
     BigButtonRow(
       listOf(
-        BigButton(R.drawable.ic_favorite, R.string.favorites_title, onClick = actions.onFavorites),
         BigButton(R.drawable.ic_settings, R.string.settings_title, onClick = actions.onSettings),
       ),
       SurfaceTransformation(transformationSpec),

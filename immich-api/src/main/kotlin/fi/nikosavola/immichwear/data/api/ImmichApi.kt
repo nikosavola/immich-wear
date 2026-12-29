@@ -8,6 +8,7 @@ import fi.nikosavola.immichwear.data.api.dto.MetadataSearchRequest
 import fi.nikosavola.immichwear.data.api.dto.SearchMetadataResponse
 import fi.nikosavola.immichwear.data.api.dto.ServerPingResponse
 import fi.nikosavola.immichwear.data.api.dto.ServerVersionResponse
+import fi.nikosavola.immichwear.data.api.dto.SmartSearchRequest
 import fi.nikosavola.immichwear.data.api.dto.UpdateAssetRequest
 import fi.nikosavola.immichwear.data.api.dto.UserDto
 import retrofit2.http.Body
@@ -17,6 +18,8 @@ import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
+// One function per endpoint is how Retrofit works.
+@Suppress("ComplexInterface")
 public interface ImmichApi {
   @GET("api/server/ping") public suspend fun ping(): ServerPingResponse
 
@@ -28,6 +31,10 @@ public interface ImmichApi {
 
   @POST("api/search/metadata")
   public suspend fun searchMetadata(@Body request: MetadataSearchRequest): SearchMetadataResponse
+
+  /** Answers 400 while the server's machine learning or its smart search is turned off. */
+  @POST("api/search/smart")
+  public suspend fun searchSmart(@Body request: SmartSearchRequest): SearchMetadataResponse
 
   /**
    * Servers before version 3 leave out the albums of others, unless [shared] is set, which gives

@@ -8,12 +8,14 @@ import fi.nikosavola.immichwear.data.api.dto.AssetDto
 import fi.nikosavola.immichwear.data.api.dto.AssetStatsResponseDto
 import fi.nikosavola.immichwear.data.api.dto.MemoryDto
 import fi.nikosavola.immichwear.data.api.dto.MetadataSearchRequest
+import fi.nikosavola.immichwear.data.api.dto.SmartSearchRequest
 import fi.nikosavola.immichwear.data.api.dto.UpdateAssetRequest
 import fi.nikosavola.immichwear.data.api.dto.UserDto
 import fi.nikosavola.immichwear.data.api.dto.VISIBILITY_TIMELINE
 import java.io.IOException
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -24,12 +26,16 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerializationException
 import retrofit2.HttpException
 
+private const val HTTP_BAD_REQUEST = 400
 private const val HTTP_UNAUTHORIZED = 401
 private const val HTTP_SERVER_ERROR = 500
 
 // Small enough that a single page renders quickly on a watch radio, large enough that scrolling
 // to the bottom of the first page is uncommon.
 internal const val TIMELINE_PAGE_SIZE = 30
+
+// The server ranks every photo it has, and the later ones have nothing to do with the words.
+internal const val LAST_SEARCH_PAGE = 3
 
 /**
  * One page of the recent-photos timeline. [nextPage] is null when there is nothing more to load.
@@ -111,10 +117,6 @@ class ImmichRepository(
     onAccountGone()
   }
 
-  private suspend fun loadCached(list: CachedList): List<AssetDto>? = cacheLock.withLock {
-    assetCache.load(list)
-  }
-
   /**
    * Fetches one page of the recent-photos timeline, newest first. [page] is the opaque page number
    * from a previous [TimelinePage.nextPage]; null fetches the first page. With [until] the list
@@ -165,7 +167,7 @@ class ImmichRepository(
       api.searchMetadata(request).assets.items.firstOrNull()
     }
     if (result is ImmichResult.Failure && result.error.looksOffline) {
-      val cached = loadCached(CachedList.TIMELINE)?.firstOrNull()
+      val cached = cacheLock.withLock { assetCache.load(CachedList.TIMELINE) }?.firstOrNull()
       if (cached != null) return ImmichResult.Success(cached, fromCache = true)
     }
     return result
@@ -186,6 +188,24 @@ class ImmichRepository(
   suspend fun favorites(page: Int? = null): ImmichResult<TimelinePage> =
     cachedFirstPage(CachedList.FAVORITES, page) { search(page, isFavorite = true) }
 
+  /** Fetches one page of the photos that look like [description], the closest first. */
+  suspend fun photosLike(description: String, page: Int? = null): ImmichResult<TimelinePage> {
+    val request =
+      SmartSearchRequest(
+        query = description,
+        size = TIMELINE_PAGE_SIZE,
+        page = page,
+        language = Locale.getDefault().toLanguageTag(),
+      )
+    val result = configured {
+      val found = api.searchSmart(request).assets
+      val nextPage = found.nextPage?.toIntOrNull()?.takeIf { it <= LAST_SEARCH_PAGE }
+      TimelinePage(items = found.items, nextPage = nextPage)
+    }
+    val isTurnedOff = result == ImmichResult.Failure(ImmichError.Http(HTTP_BAD_REQUEST))
+    return if (isTurnedOff) ImmichResult.Failure(ImmichError.SearchTurnedOff) else result
+  }
+
   /**
    * Today's "on this day" memories - one entry per past year with a match, each carrying its own
    * assets. Not paginated: the server returns the whole day's set in one response.
@@ -201,7 +221,8 @@ class ImmichRepository(
   }
 
   /** Whether there were memories the last time they were asked for. */
-  suspend fun expectsMemories(): Boolean = loadCached(CachedList.MEMORIES) != null
+  suspend fun expectsMemories(): Boolean =
+    cacheLock.withLock { assetCache.load(CachedList.MEMORIES) } != null
 
   /** Library-wide photo/video counts, e.g. for the companion phone app's post-login summary. */
   suspend fun assetStatistics(): ImmichResult<AssetStatsResponseDto> = configured {
@@ -248,7 +269,7 @@ class ImmichRepository(
     val result = fetch()
     if (result is ImmichResult.Success) updateCache(list, result.value.items, generation)
     val isOffline = result is ImmichResult.Failure && result.error.looksOffline
-    val cached = if (isOffline) loadCached(list) else null
+    val cached = if (isOffline) cacheLock.withLock { assetCache.load(list) } else null
     return cached?.let { ImmichResult.Success(TimelinePage(it, nextPage = null), fromCache = true) }
       ?: result
   }

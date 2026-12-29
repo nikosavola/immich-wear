@@ -25,6 +25,7 @@ fun errorMessageRes(error: ImmichError): Int =
         in GATEWAY_ERRORS -> R.string.error_server_down
         else -> R.string.error_http
       }
+    is ImmichError.SearchTurnedOff -> R.string.error_search_turned_off
     is ImmichError.ParseError -> R.string.error_parse
     is ImmichError.InvalidServerUrl -> R.string.error_invalid_server_url
     is ImmichError.NotConfigured -> R.string.error_not_configured

@@ -19,6 +19,7 @@ import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
 import fi.nikosavola.immichwear.API_KEY
 import fi.nikosavola.immichwear.FakeImmich
 import fi.nikosavola.immichwear.R
+import fi.nikosavola.immichwear.WAIT_TIMEOUT_MS
 import fi.nikosavola.immichwear.data.FakeApiKeyCipher
 import fi.nikosavola.immichwear.di.AppContainer
 import fi.nikosavola.immichwear.string
@@ -33,6 +34,7 @@ import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.RecordedRequest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -188,6 +190,43 @@ class NavGraphTest {
       navController.previousBackStackEntry?.destination?.route == ImmichRoutes.HOME
     }
     assertEquals(ImmichRoutes.SETTINGS, navController.currentDestination?.route)
+  }
+
+  @Test
+  fun `a search and the viewer after it ask for the words as they were said`() {
+    val words = "Kes\u00e4 & talvi 50% / 2025?"
+    val searches = CopyOnWriteArrayList<String>()
+    immich.server.dispatcher =
+      object : Dispatcher() {
+        override fun dispatch(request: RecordedRequest): MockResponse =
+          if (request.path == "/api/search/smart") {
+            searches += request.body.readUtf8()
+            MockResponse()
+              .setBody("""{"assets": {"items": [${photoJson("a1")}], "nextPage": null}}""")
+          } else {
+            MockResponse().setResponseCode(404)
+          }
+      }
+    val container = appContainer()
+    runBlocking { container.settingsStore.save(immich.url, API_KEY) }
+    lateinit var navController: NavHostController
+    composeRule.setContent {
+      navController = rememberSwipeDismissableNavController()
+      ImmichNavHost(container, navController)
+    }
+
+    composeRule.runOnIdle { navController.navigate(SearchRoutes.results(words)) }
+    composeRule.waitForContentDescription(nameOf("a1"))
+    composeRule.onNodeWithText(words).assertExists()
+    composeRule.runOnIdle {
+      navController.navigate(SearchRoutes.assetDetail(words, "a1"))
+    }
+    composeRule.waitUntil(WAIT_TIMEOUT_MS) {
+      composeRule.waitForIdle()
+      searches.size >= 2
+    }
+
+    assertTrue("$searches", searches.all { """"query":"$words"""" in it })
   }
 
   @Test

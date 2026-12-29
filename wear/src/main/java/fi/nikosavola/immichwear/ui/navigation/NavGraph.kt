@@ -27,6 +27,7 @@ import fi.nikosavola.immichwear.ui.home.HomeActions
 import fi.nikosavola.immichwear.ui.home.HomeScreen
 import fi.nikosavola.immichwear.ui.home.HomeUiState
 import fi.nikosavola.immichwear.ui.home.HomeViewModel
+import fi.nikosavola.immichwear.ui.search.rememberSearchInput
 import fi.nikosavola.immichwear.ui.settings.SettingsScreen
 import fi.nikosavola.immichwear.ui.settings.SettingsViewModel
 import fi.nikosavola.immichwear.ui.timeline.PagedAssetsViewModel
@@ -69,6 +70,7 @@ fun ImmichNavHost(
         composable(ImmichRoutes.HOME) { HomeDestination(appContainer, navController, shownPhotos) }
         composable(ImmichRoutes.SETTINGS) { SettingsDestination(appContainer, navController) }
         timelineDestinations(appContainer, navController, shownPhotos)
+        searchDestination(appContainer, navController, shownPhotos)
         composable(ImmichRoutes.FAVORITES) {
           FavoritesDestination(appContainer, navController, shownPhotos)
         }
@@ -145,8 +147,9 @@ private fun HomeDestination(
   val viewModel = viewModel {
     HomeViewModel(appContainer.settingsStore, appContainer.repository)
   }
+  val search = rememberSearchInput { navController.navigate(SearchRoutes.results(it)) }
   val actions =
-    remember(viewModel, navController) {
+    remember(viewModel, navController, search) {
       HomeActions(
         onLatestPhoto = {
           viewModel.connected?.hero?.let { hero ->
@@ -162,6 +165,7 @@ private fun HomeDestination(
           }
         },
         onAllPhotos = { navController.navigate(ImmichRoutes.TIMELINE) },
+        onSearch = search,
         onAlbums = { navController.navigate(ImmichRoutes.ALBUMS) },
         onFavorites = { navController.navigate(ImmichRoutes.FAVORITES) },
         onSettings = { navController.navigate(ImmichRoutes.SETTINGS) },
@@ -242,6 +246,7 @@ private fun fetchPageFor(
   repository: ImmichRepository,
 ): suspend (Int?) -> ImmichResult<TimelinePage> {
   val albumId = ImmichRoutes.albumIdFromSource(source)
+  val description = SearchRoutes.descriptionFromSource(source)
   return when {
     source == ImmichRoutes.SOURCE_FAVORITES -> repository::favorites
     source == ImmichRoutes.SOURCE_MEMORY -> { _ ->
@@ -249,6 +254,9 @@ private fun fetchPageFor(
     }
     albumId != null -> { page ->
       repository.albumAssets(albumId, page)
+    }
+    description != null -> { page ->
+      repository.photosLike(description, page)
     }
     else -> { page ->
       repository.timeline(page, ImmichRoutes.untilFromSource(source))

@@ -56,6 +56,7 @@ class HomeScreenTest {
       onLatestPhoto = { opened = "latest" },
       onMemories = { opened = "memories" },
       onAllPhotos = { opened = "all" },
+      onSearch = { opened = "search" },
       onAlbums = { opened = "albums" },
       onFavorites = { opened = "favorites" },
       onSettings = { opened = "settings" },
@@ -100,8 +101,9 @@ class HomeScreenTest {
     showHome()
     composeRule.waitForContentDescription(string(R.string.timeline_title))
     assertOpens(R.string.timeline_title, "all")
-    assertOpens(R.string.albums_title, "albums")
+    assertOpens(R.string.search_title, "search")
     composeRule.onRoot().performTouchInput { swipeUp() }
+    assertOpens(R.string.albums_title, "albums")
     assertOpens(R.string.favorites_title, "favorites")
     assertOpens(R.string.settings_title, "settings")
   }

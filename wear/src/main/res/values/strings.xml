@@ -40,6 +40,13 @@
     <string name="favorites_title">Favorites</string>
     <string name="favorites_empty">No favorites yet.</string>
 
+    <string name="search_title">Search</string>
+    <string name="search_prompt">Describe a photo</string>
+    <string name="search_cancel">Cancel</string>
+    <string name="search_again">New search</string>
+    <string name="search_empty">No photos found.</string>
+    <string name="search_no_input">This watch has no way to enter text.</string>
+
     <string name="photo_name">Photo, %1$s</string>
     <string name="video_name">Video, %1$s</string>
     <string name="photo_show_buttons">Show date and buttons</string>
@@ -64,6 +71,7 @@
     <string name="error_no_https">Can\'t reach the server over https. If it only has http, start the address with http://.</string>
     <string name="error_server_down">Your Immich server isn\'t answering.</string>
     <string name="error_http">Something went wrong (code %1$d).</string>
+    <string name="error_search_turned_off">Smart search is turned off on your Immich server.</string>
     <string name="error_parse">Unexpected response from the server.</string>
     <string name="error_invalid_server_url">Enter a valid server address, e.g. https://immich.example.com.</string>
     <string name="error_not_configured">Please connect to a server first.</string>

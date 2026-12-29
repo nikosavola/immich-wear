@@ -2,8 +2,10 @@ package fi.nikosavola.immichwear.data
 
 import fi.nikosavola.immichwear.FakeImmich
 import fi.nikosavola.immichwear.data.api.AssetThumbnailSize
+import fi.nikosavola.immichwear.data.api.ServerAccess
 import fi.nikosavola.immichwear.data.api.createImmichClients
 import fi.nikosavola.immichwear.data.api.dto.AssetDto
+import fi.nikosavola.immichwear.data.api.dto.SmartSearchRequest
 import fi.nikosavola.immichwear.data.api.thumbnailUrl
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -11,11 +13,13 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.Request
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import retrofit2.HttpException
 
 private const val PHOTOS = 35
 private const val FIRST_PAGE = 30
@@ -125,6 +129,22 @@ class RealServerTest {
 
     assertEquals(LocalDate.now(ZoneOffset.UTC).year - 2, memory.data.year)
     assertEquals(2, memory.assets.size)
+  }
+
+  // Its machine learning is turned off, but it checks the request before it says so.
+  @Test
+  fun `a search is understood and answered with why there is none`() {
+    val api = createImmichClients { ServerAccess(url, key) }.api
+    val refusal =
+      assertThrows(HttpException::class.java) {
+        runBlocking { api.searchSmart(SmartSearchRequest("sea", 30, page = 2, language = "en-US")) }
+      }
+    val reason = refusal.response()?.errorBody()?.string().orEmpty()
+    assertTrue(reason, "Smart search is not enabled" in reason)
+
+    val result = runBlocking { repository.photosLike("sea") }
+
+    assertEquals(ImmichResult.Failure(ImmichError.SearchTurnedOff), result)
   }
 
   @Test

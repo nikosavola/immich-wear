@@ -31,6 +31,6 @@ fun TimelineScreen(
     isRefreshing = isRefreshing,
     onRefresh = viewModel::refresh,
     onGoToSettings = onNavigateToSettings,
-    onPickDay = onPickDay,
+    action = GridAction(R.drawable.ic_calendar, R.string.timeline_go_to_date, onClick = onPickDay),
   )
 }

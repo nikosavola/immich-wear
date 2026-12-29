@@ -28,6 +28,9 @@ sealed interface ImmichError {
   /** Any other non-2xx response, carrying the status code for diagnostics. */
   data class Http(val code: Int) : ImmichError
 
+  /** The server's machine learning, which finds photos by a description, is turned off. */
+  data object SearchTurnedOff : ImmichError
+
   /** The response body could not be decoded as the expected DTO shape. */
   data object ParseError : ImmichError
 
