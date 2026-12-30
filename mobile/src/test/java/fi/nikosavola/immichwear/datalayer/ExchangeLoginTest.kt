@@ -87,7 +87,7 @@ class ExchangeLoginTest {
 
     val outcome = exchangeLogin(client, WATCH, request)
 
-    assertEquals(LoginOutcome.SendFailed, outcome)
+    assertEquals(LoginOutcome.NoReply, outcome)
     assertTrue(client.listeners.isEmpty())
   }
 }

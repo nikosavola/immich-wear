@@ -55,7 +55,7 @@ wear-remote-interactions = { group = "androidx.wear", name = "wear-remote-intera
 play-services-wearable = { group = "com.google.android.gms", name = "play-services-wearable", version.ref = "play-services-wearable" }
 kotlinx-coroutines-play-services = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-play-services", version.ref = "coroutines-play-services" }
 
-# Foundation is for :wear, the others are the phone Compose of the :mobile companion app.
+# Foundation is also for :wear, the others are the phone Compose of the :mobile companion app.
 compose-foundation = { group = "androidx.compose.foundation", name = "foundation", version.ref = "compose-ui" }
 compose-ui = { group = "androidx.compose.ui", name = "ui", version.ref = "compose-ui" }
 compose-material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "compose-material3" }

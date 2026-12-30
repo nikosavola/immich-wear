@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import fi.nikosavola.immichwear.datalayer.WatchLoginSender
+import fi.nikosavola.immichwear.datalayer.WatchSignIn
 import fi.nikosavola.immichwear.datalayer.WatchStore
 import fi.nikosavola.immichwear.datalayer.Watches
 import fi.nikosavola.immichwear.ui.theme.LoginTheme
@@ -25,15 +26,15 @@ class MainActivity : ComponentActivity() {
     }
     setContent {
       val viewModel = viewModel {
-        LoginViewModel(
-          sendToWatch = WatchLoginSender(applicationContext)::send,
-          watchStatus = Watches(applicationContext).status,
-        )
+        val watches = Watches(applicationContext)
+        val signIn = WatchSignIn(watches::find, WatchLoginSender(applicationContext)::send)
+        LoginViewModel(signIn::signIn, watches.status)
       }
-      val store = remember { WatchStore(applicationContext) }
-      LoginTheme {
-        LoginScreen(viewModel, openStoreOnWatch = if (store.matchesThisApp) store::open else null)
+      val openStore = remember {
+        val store = WatchStore(applicationContext)
+        if (store.matchesThisApp) store::open else null
       }
+      LoginTheme { LoginScreen(viewModel, openStore) }
     }
   }
 }

@@ -43,9 +43,9 @@ class WatchLoginSenderTest {
   }
 
   @Test
-  fun `toOutcome maps malformed payloads to SendFailed instead of throwing`() {
+  fun `toOutcome maps malformed payloads to NoReply instead of throwing`() {
     val outcome = toOutcome(immichJsonDecode("not json".encodeToByteArray()))
 
-    assertEquals(LoginOutcome.SendFailed, outcome)
+    assertEquals(LoginOutcome.NoReply, outcome)
   }
 }

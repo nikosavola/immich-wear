@@ -32,7 +32,8 @@ android {
     // physical device (phone or watch) each is installed on. See PhoneLoginContract.kt.
     applicationId = "fi.nikosavola.immichwear"
     minSdk = 26
-    targetSdk = 37
+    // Not 37: Android 17 then blocks servers on the home network until the user allows them.
+    targetSdk = 36
     // See gradle.properties - kept distinct from :wear's versionCode via that module's +1000
     // offset.
     versionCode = property("releaseNumber").toString().toInt()
@@ -87,16 +88,21 @@ dependencies {
   implementation(libs.androidx.activity.compose)
 
   implementation(libs.compose.ui)
+  implementation(libs.compose.foundation)
   implementation(libs.compose.material3)
 
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.serialization.json)
+
+  // Signs in with a password, and makes the API key for the watch.
+  implementation(project(":immich-api"))
 
   implementation(libs.play.services.wearable)
   implementation(libs.wear.remote.interactions)
   implementation(libs.kotlinx.coroutines.play.services)
 
   testImplementation(libs.junit)
+  testImplementation(libs.okhttp.mockwebserver)
   testImplementation(libs.kotlinx.coroutines.test)
   testImplementation(libs.robolectric)
   testImplementation(libs.androidx.test.core)

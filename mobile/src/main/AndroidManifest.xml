@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- The app of the watch maker, which opens the Play Store on the watch. Android drops the
          request without an error if this app can't see it. -->
     <queries>
@@ -9,12 +11,15 @@
         </intent>
     </queries>
 
+    <!-- usesCleartextTraffic: many Immich servers at home have no TLS. The address is one that the
+         user typed. -->
     <application
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:allowBackup="false"
+        android:usesCleartextTraffic="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
         <activity

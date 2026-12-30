@@ -3,17 +3,30 @@
     <string name="app_name">Immich Wear</string>
 
     <string name="login_title">Connect your watch</string>
-    <string name="login_subtitle">Send your Immich server details straight to your watch - no typing on a tiny screen required.</string>
+    <string name="login_subtitle">Sign in to your Immich server here, so you don\'t have to type on your watch.</string>
     <string name="login_server_url_label">Server URL</string>
     <string name="login_server_url_help">With http:// or https://, as in your browser</string>
+    <string name="login_email_label">Email</string>
+    <string name="login_password_label">Password</string>
+    <string name="login_password_help">Goes only to your server, which makes an API key for the watch</string>
+    <string name="login_button">Sign in</string>
+    <string name="login_use_api_key">Use an API key instead</string>
+    <string name="login_use_password">Use email and password instead</string>
     <string name="login_api_key_label">API key</string>
     <string name="login_api_key_help">Create one in Immich, under Account settings, API keys</string>
     <string name="login_send_button">Send to watch</string>
-    <string name="login_sending">Sending to watch…</string>
+    <string name="login_sending">Connecting your watch…</string>
     <string name="login_success">Your watch is connected.</string>
     <string name="login_stats">%1$d assets on your server · %2$d photos · %3$d videos</string>
     <string name="login_failure">Your watch couldn\'t connect: %1$s</string>
+    <string name="login_refused">Wrong email or password, or your server doesn\'t allow signing in with one. An API key works too.</string>
+    <string name="login_invalid_address">Enter a valid server address, e.g. https://immich.example.com.</string>
+    <string name="login_unreachable">Can\'t reach the server. Check the address and your connection.</string>
+    <string name="login_no_https">Can\'t reach the server over https. If it only has http, start the address with http://.</string>
+    <string name="login_bad_certificate">Android doesn\'t trust the certificate of this server. It may be self-signed, expired or for another address.</string>
+    <string name="login_unexpected_answer">This address didn\'t answer like an Immich server. Check it, or use an API key.</string>
     <string name="login_no_watch_found">No paired watch with Immich Wear was found. Make sure it\'s installed and your watch is connected.</string>
+    <string name="login_no_reply">Your watch didn\'t answer. Open Immich Wear on it to see if it\'s signed in.</string>
     <string name="login_send_failed">Couldn\'t reach the watch. Check that it\'s nearby and connected.</string>
 
     <string name="watch_ready">Connected to %1$s</string>
