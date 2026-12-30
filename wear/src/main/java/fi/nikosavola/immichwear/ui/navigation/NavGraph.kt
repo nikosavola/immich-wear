@@ -3,6 +3,7 @@ package fi.nikosavola.immichwear.ui.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -15,6 +16,7 @@ import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
 import fi.nikosavola.immichwear.data.ImmichRepository
 import fi.nikosavola.immichwear.data.ImmichResult
 import fi.nikosavola.immichwear.data.TimelinePage
+import fi.nikosavola.immichwear.datalayer.phoneAppOpener
 import fi.nikosavola.immichwear.di.AppContainer
 import fi.nikosavola.immichwear.ui.PinchHost
 import fi.nikosavola.immichwear.ui.albums.AlbumDetailScreen
@@ -182,8 +184,10 @@ private fun SettingsDestination(appContainer: AppContainer, navController: NavHo
       settingsStore = appContainer.settingsStore,
     )
   }
+  val context = LocalContext.current.applicationContext
   SettingsScreen(
     viewModel = viewModel,
+    openPhoneApp = remember(context) { phoneAppOpener(context) },
     onSignedIn = {
       // Home isn't there when the tile opened the settings.
       if (!navController.popBackStack(ImmichRoutes.HOME, inclusive = false)) {

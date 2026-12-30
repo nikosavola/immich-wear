@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
@@ -27,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +64,7 @@ import fi.nikosavola.immichwear.ui.ClockAtTop
 import fi.nikosavola.immichwear.ui.LoadingIndicator
 import fi.nikosavola.immichwear.ui.breakable
 import fi.nikosavola.immichwear.ui.errorMessage
+import kotlinx.coroutines.launch
 
 // Wear OS Play Store quality guidelines direct against typing credentials on a watch; the
 // "playstore" build flavor turns this off (see wear/build.gradle.kts), leaving the companion app
@@ -77,6 +81,9 @@ private val RESULT_ICON_SIZE = 48.dp
 // Keeps the last button above where the round edge would cut its corners.
 private val LAST_ROW_CLEARANCE = 24.dp
 
+// Lifts the answer to where a round screen is wide enough for its lines.
+private val ANSWER_CLEARANCE = 36.dp
+
 private val FIELD_GROUP_SPACING = 16.dp
 private val FIELD_HORIZONTAL_PADDING = 8.dp
 private val FIELD_TEXT_PADDING = 12.dp
@@ -87,6 +94,7 @@ fun SettingsScreen(
   onSignedIn: () -> Unit = {},
   supportsDirectLogin: Boolean = SUPPORTS_DIRECT_WATCH_LOGIN,
   supportsPhoneLogin: Boolean = SUPPORTS_PHONE_LOGIN,
+  openPhoneApp: (suspend () -> Boolean)? = null,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val scrollState = rememberScrollState()
@@ -105,12 +113,7 @@ fun SettingsScreen(
     }
   }
 
-  // Not when the settings are opened by someone who is signed in.
-  var wasSignedOut by remember { mutableStateOf(false) }
-  LaunchedEffect(uiState) {
-    if (uiState is SettingsUiState.SignedOut) wasSignedOut = true
-    if (uiState is SettingsUiState.SignedIn && wasSignedOut) onSignedIn()
-  }
+  AfterSigningIn(uiState, onSignedIn)
 
   // Signing in or out swaps the whole content, which starts at its top.
   LaunchedEffect(uiState::class) { scrollState.scrollTo(0) }
@@ -152,10 +155,21 @@ fun SettingsScreen(
             onConnect = viewModel::connect,
             supportsDirectLogin = supportsDirectLogin,
             supportsPhoneLogin = supportsPhoneLogin,
+            openPhoneApp = openPhoneApp,
           )
         }
       }
     }
+  }
+}
+
+// Not when the settings are opened by someone who is signed in.
+@Composable
+private fun AfterSigningIn(uiState: SettingsUiState, onSignedIn: () -> Unit) {
+  var wasSignedOut by remember { mutableStateOf(false) }
+  LaunchedEffect(uiState) {
+    if (uiState is SettingsUiState.SignedOut) wasSignedOut = true
+    if (uiState is SettingsUiState.SignedIn && wasSignedOut) onSignedIn()
   }
 }
 
@@ -247,12 +261,12 @@ private fun ConnectResultContent(success: Boolean) {
 }
 
 @Composable
-private fun StatusText(@StringRes text: Int) {
+private fun StatusText(@StringRes text: Int, modifier: Modifier = Modifier) {
   Text(
     text = stringResource(text),
     style = MaterialTheme.typography.titleMedium,
     textAlign = TextAlign.Center,
-    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
   )
 }
 
@@ -264,6 +278,7 @@ private fun SignedOutContent(
   onConnect: (serverUrl: String, apiKey: String) -> Unit,
   supportsDirectLogin: Boolean,
   supportsPhoneLogin: Boolean,
+  openPhoneApp: (suspend () -> Boolean)?,
 ) {
   state.error?.let { error ->
     Text(
@@ -295,6 +310,8 @@ private fun SignedOutContent(
     )
   }
 
+  if (openPhoneApp != null) OpenPhoneAppButton(openPhoneApp)
+
   // The fields below only exist in the "direct" build flavor - see SUPPORTS_DIRECT_WATCH_LOGIN.
   if (supportsDirectLogin) {
     val isFilledIn = serverUrlInput.text.isNotBlank() && apiKeyInput.text.isNotBlank()
@@ -319,6 +336,40 @@ private fun SignedOutContent(
     ) {
       Text(text = stringResource(R.string.settings_connect_button))
     }
+  }
+}
+
+@Composable
+private fun OpenPhoneAppButton(openPhoneApp: suspend () -> Boolean) {
+  val scope = rememberCoroutineScope()
+  var isAsking by remember { mutableStateOf(false) }
+  var hasOpened by remember { mutableStateOf<Boolean?>(null) }
+
+  Button(
+    onClick = {
+      scope.launch {
+        isAsking = true
+        hasOpened = openPhoneApp()
+        isAsking = false
+      }
+    },
+    modifier = Modifier.fillMaxWidth(),
+    enabled = !isAsking,
+  ) {
+    Text(
+      text = stringResource(R.string.settings_open_phone_app),
+      textAlign = TextAlign.Center,
+      modifier = Modifier.fillMaxWidth(),
+    )
+  }
+  hasOpened?.let {
+    val requester = remember { BringIntoViewRequester() }
+    // The button is at the bottom of a small screen, so the answer would be out of sight.
+    LaunchedEffect(it) { requester.bringIntoView() }
+    StatusText(
+      if (it) R.string.settings_phone_app_opened else R.string.settings_phone_app_failed,
+      Modifier.bringIntoViewRequester(requester).padding(bottom = ANSWER_CLEARANCE),
+    )
   }
 }
 

@@ -14,6 +14,9 @@
     <string name="settings_api_key_label">API key</string>
     <string name="settings_companion_app_hint">Tip: install the Immich Wear companion app on your phone for easier setup, or enter your details below.</string>
     <string name="settings_companion_app_required">Install the Immich Wear companion app on your phone to sign in.</string>
+    <string name="settings_open_phone_app">Open on phone</string>
+    <string name="settings_phone_app_opened">Continue on your phone.</string>
+    <string name="settings_phone_app_failed">Couldn\'t reach your phone. Search for Immich Wear in the Play Store there.</string>
     <string name="settings_connect_button">Connect</string>
     <string name="settings_connecting">Connecting&#8230;</string>
     <string name="settings_sign_out_button">Sign out</string>
