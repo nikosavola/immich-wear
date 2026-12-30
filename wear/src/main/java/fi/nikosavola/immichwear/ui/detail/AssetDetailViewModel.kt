@@ -137,15 +137,25 @@ class AssetDetailViewModel(
 
   /** After a failure, both the next settled page and the user can try again. */
   fun loadMore(): Job = viewModelScope.launch {
+    var goesOn = true
+    while (goesOn) goesOn = loadNextPage()
+  }
+
+  // True when nothing on the page was new, because that many photos were added to the library
+  // since the page before it was fetched.
+  private suspend fun loadNextPage(): Boolean {
     val state = mutableUiState.value
-    if (state is AssetDetailUiState.Loaded && state.nextPage != null && !state.isLoadingMore) {
-      updateLoaded { it.copy(isLoadingMore = true, loadMoreFailed = false) }
-      val hadMovedUp = haveMovedUp
-      haveMovedUp = false
-      val result = fetchNextPage(state.nextPage, hadMovedUp, fetchPage)
-      if (hadMovedUp && result is ImmichResult.Failure) haveMovedUp = true
-      updateLoaded { it.withNextPage(result) }
+    if (state !is AssetDetailUiState.Loaded || state.nextPage == null || state.isLoadingMore) {
+      return false
     }
+    updateLoaded { it.copy(isLoadingMore = true, loadMoreFailed = false) }
+    val hadMovedUp = haveMovedUp
+    haveMovedUp = false
+    val result = fetchNextPage(state.nextPage, hadMovedUp, fetchPage)
+    if (hadMovedUp && result is ImmichResult.Failure) haveMovedUp = true
+    updateLoaded { it.withNextPage(result) }
+    val loaded = mutableUiState.value as? AssetDetailUiState.Loaded
+    return loaded?.loadMoreFailed == false && loaded.assets.size == state.assets.size
   }
 
   private fun AssetDetailUiState.Loaded.withNextPage(
