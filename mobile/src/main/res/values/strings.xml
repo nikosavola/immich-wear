@@ -15,4 +15,12 @@
     <string name="login_failure">Your watch couldn\'t connect: %1$s</string>
     <string name="login_no_watch_found">No paired watch with Immich Wear was found. Make sure it\'s installed and your watch is connected.</string>
     <string name="login_send_failed">Couldn\'t reach the watch. Check that it\'s nearby and connected.</string>
+
+    <string name="watch_ready">Connected to %1$s</string>
+    <string name="watch_not_connected">No watch is connected. Pair your watch with this phone, and keep it nearby with Bluetooth on.</string>
+    <string name="watch_app_missing">%1$s doesn\'t have Immich Wear yet.</string>
+    <string name="watch_app_missing_same_source">%1$s doesn\'t have an Immich Wear that works with this app. Get both from the same place, for example both from GitHub.</string>
+    <string name="watch_install_button">Install on watch</string>
+    <string name="watch_store_opened">Continue on your watch.</string>
+    <string name="watch_store_failed">Couldn\'t open the Play Store on your watch. Open it there and search for Immich Wear.</string>
 </resources>

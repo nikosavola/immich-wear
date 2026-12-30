@@ -83,6 +83,7 @@ dependencies {
   implementation(libs.kotlin.stdlib)
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.lifecycle.viewmodel.compose)
+  implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.activity.compose)
 
   implementation(libs.compose.ui)
@@ -92,6 +93,7 @@ dependencies {
   implementation(libs.kotlinx.serialization.json)
 
   implementation(libs.play.services.wearable)
+  implementation(libs.wear.remote.interactions)
   implementation(libs.kotlinx.coroutines.play.services)
 
   testImplementation(libs.junit)

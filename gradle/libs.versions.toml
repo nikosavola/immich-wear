@@ -5,6 +5,7 @@ wear-compose = "1.8.0-beta01"
 wear-tiles = "1.6.2"
 wear-input = "1.2.0"
 wear-protolayout = "1.4.2"
+wear-remote-interactions = "1.2.0"
 coroutines = "1.12.0-rc01"
 serialization-json = "1.13.0"
 androidx-core-ktx = "1.20.0"
@@ -49,6 +50,8 @@ wear-complications-data-source = { group = "androidx.wear.watchface", name = "wa
 wear-tiles = { group = "androidx.wear.tiles", name = "tiles", version.ref = "wear-tiles" }
 wear-protolayout-core = { group = "androidx.wear.protolayout", name = "protolayout", version.ref = "wear-protolayout" }
 
+# Opens an app or a web address on the other device. Brings Play Services along.
+wear-remote-interactions = { group = "androidx.wear", name = "wear-remote-interactions", version.ref = "wear-remote-interactions" }
 play-services-wearable = { group = "com.google.android.gms", name = "play-services-wearable", version.ref = "play-services-wearable" }
 kotlinx-coroutines-play-services = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-play-services", version.ref = "coroutines-play-services" }
 

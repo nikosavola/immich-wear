@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- The app of the watch maker, which opens the Play Store on the watch. Android drops the
+         request without an error if this app can't see it. -->
+    <queries>
+        <intent>
+            <action android:name="com.google.android.wearable.intent.action.REMOTE_INTENT" />
+        </intent>
+    </queries>
+
     <application
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"

@@ -28,7 +28,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,13 +38,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fi.nikosavola.immichwear.R
 import fi.nikosavola.immichwear.datalayer.LoginOutcome
 import kotlinx.coroutines.flow.drop
 
 @Composable
-fun LoginScreen(viewModel: LoginViewModel) {
-  val uiState by viewModel.uiState.collectAsState()
+fun LoginScreen(
+  viewModel: LoginViewModel,
+  openStoreOnWatch: (suspend (nodeId: String) -> Boolean)? = null,
+) {
+  val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  val watch by viewModel.watch.collectAsStateWithLifecycle()
   val serverUrl = rememberTextFieldState()
   val apiKey = rememberTextFieldState()
 
@@ -73,6 +77,7 @@ fun LoginScreen(viewModel: LoginViewModel) {
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
       LoginHeader()
+      WatchStatusCard(watch, openStoreOnWatch)
 
       Spacer(modifier = Modifier.height(8.dp))
 
