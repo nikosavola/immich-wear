@@ -136,6 +136,19 @@ class PagedAssetsTest {
       assertEquals(listOf(asset("a2"), asset("a1")), shown().items)
       assertFalse(viewModel.isRefreshing.value)
 
+      val cached = TimelinePage(listOf(asset("a2")), nextPage = null)
+      for (answer in
+        listOf(
+          ImmichResult.Success(cached, fromCache = true),
+          ImmichResult.Success(cached, fromCache = true),
+          ImmichResult.Failure(ImmichError.Offline),
+        )) {
+        viewModel.refresh()
+        answers.send(answer)
+        assertEquals(listOf(asset("a2"), asset("a1")), shown().items)
+        assertEquals(2, shown().nextPage)
+        assertTrue(shown().isFromCache)
+      }
       viewModel.refresh()
       answers.send(ImmichResult.Failure(ImmichError.Offline))
       assertEquals(listOf(asset("a2"), asset("a1")), shown().items)
