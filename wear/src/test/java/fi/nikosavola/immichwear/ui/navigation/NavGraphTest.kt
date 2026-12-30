@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -31,6 +32,7 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.RecordedRequest
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -134,6 +136,58 @@ class NavGraphTest {
 
     composeRule.waitForContentDescription(nameOf("a2"))
     composeRule.waitUntil { searches.any { """"takenBefore":"2024-06-0""" in it } }
+  }
+
+  @Test
+  fun `the photos of the last account go away when the phone signs in to another`() {
+    immich.server.dispatcher =
+      object : Dispatcher() {
+        override fun dispatch(request: RecordedRequest): MockResponse =
+          if (request.path == "/api/search/metadata") {
+            val photo = photoJson(if (request.getHeader("x-api-key") == API_KEY) "a1" else "b1")
+            MockResponse().setBody("""{"assets": {"items": [$photo], "nextPage": null}}""")
+          } else {
+            MockResponse().setResponseCode(404)
+          }
+      }
+    val container = appContainer()
+    runBlocking { container.settingsStore.save(immich.url, API_KEY) }
+    lateinit var navController: NavHostController
+    composeRule.setContent {
+      navController = rememberSwipeDismissableNavController()
+      ImmichNavHost(container, navController)
+    }
+    composeRule.runOnIdle { navController.navigate(ImmichRoutes.TIMELINE) }
+    composeRule.waitForContentDescription(nameOf("a1"))
+
+    runBlocking { container.settingsStore.save(immich.url, "another key") }
+
+    composeRule.waitUntil { navController.currentDestination?.route == ImmichRoutes.HOME }
+    composeRule.waitUntil {
+      composeRule.onAllNodesWithContentDescription(nameOf("a1")).fetchSemanticsNodes().isEmpty()
+    }
+  }
+
+  @Test
+  fun `the lists under the settings also go away when the phone signs in to another`() {
+    val container = appContainer()
+    runBlocking { container.settingsStore.save(immich.url, API_KEY) }
+    lateinit var navController: NavHostController
+    composeRule.setContent {
+      navController = rememberSwipeDismissableNavController()
+      ImmichNavHost(container, navController)
+    }
+    composeRule.runOnIdle {
+      navController.navigate(ImmichRoutes.ALBUMS)
+      navController.navigate(ImmichRoutes.SETTINGS)
+    }
+
+    runBlocking { container.settingsStore.save(immich.url, "another key") }
+
+    composeRule.waitUntil {
+      navController.previousBackStackEntry?.destination?.route == ImmichRoutes.HOME
+    }
+    assertEquals(ImmichRoutes.SETTINGS, navController.currentDestination?.route)
   }
 
   @Test

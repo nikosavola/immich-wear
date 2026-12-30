@@ -31,6 +31,9 @@ import fi.nikosavola.immichwear.ui.settings.SettingsScreen
 import fi.nikosavola.immichwear.ui.settings.SettingsViewModel
 import fi.nikosavola.immichwear.ui.timeline.PagedAssetsViewModel
 import fi.nikosavola.immichwear.ui.timeline.TimelineUiState
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 
 private const val SOURCE_ARG = "source"
 private const val ASSET_ID_ARG = "assetId"
@@ -59,6 +62,7 @@ fun ImmichNavHost(
       onRequestDone()
     }
   }
+  LeaveListsOfLastAccount(appContainer, navController, shownPhotos)
   PinchHost {
     AppScaffold {
       SwipeDismissableNavHost(navController = navController, startDestination = startDestination) {
@@ -95,6 +99,30 @@ fun ImmichNavHost(
         }
       }
     }
+  }
+}
+
+// The phone can sign in to another account at any time. The settings follow that by themselves.
+@Composable
+private fun LeaveListsOfLastAccount(
+  appContainer: AppContainer,
+  navController: NavHostController,
+  shownPhotos: ShownPhotos,
+) {
+  LaunchedEffect(navController) {
+    appContainer.settingsStore.settings
+      .map { it.serverUrl to it.apiKey }
+      .distinctUntilChanged()
+      .drop(1)
+      .collect {
+        shownPhotos.list = null
+        val below = navController.previousBackStackEntry?.destination?.route
+        if (navController.currentDestination?.route != ImmichRoutes.SETTINGS) {
+          navController.popBackStack(ImmichRoutes.HOME, inclusive = false)
+        } else if (below != null && below != ImmichRoutes.HOME) {
+          navController.navigate(ImmichRoutes.SETTINGS) { popUpTo(ImmichRoutes.HOME) }
+        }
+      }
   }
 }
 

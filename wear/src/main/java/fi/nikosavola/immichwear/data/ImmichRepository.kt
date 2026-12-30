@@ -100,10 +100,11 @@ class ImmichRepository(
   // Not cancellable: leaving the screen halfway would keep the photos of the last account.
   private suspend fun changeAccount(change: suspend () -> Unit) = nonCancellable {
     cacheLock.withLock {
-      change()
       cacheGeneration++
+      // Before the change, or an app that is closed in between leaves them to the new account.
       assetCache.clear()
       favoriteChanges.clear()
+      change()
     }
     onAccountGone()
   }

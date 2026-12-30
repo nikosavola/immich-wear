@@ -243,6 +243,25 @@ class ImmichRepositoryAssetCacheTest {
     }
 
   @Test
+  fun `an app that is closed during the sign-in keeps no photos for the new account`() = runTest {
+    var keyWhileClearing: String? = null
+    val cache =
+      object : AssetCache by immich.assetCache {
+        override suspend fun clear() {
+          keyWhileClearing = immich.settingsStore.currentSettings().apiKey
+          immich.assetCache.clear()
+        }
+      }
+    immich.settingsStore.save(immich.url, "old")
+    immich.server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
+
+    immich.repositoryWith(cache).connect(immich.url, "new")
+
+    assertEquals("old", keyWhileClearing)
+    assertEquals("new", immich.settingsStore.currentSettings().apiKey)
+  }
+
+  @Test
   fun `an answer from before the sign-out isn't saved after it`() = runBlocking {
     connect()
     val hold = CountDownLatch(1)
