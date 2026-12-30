@@ -42,7 +42,7 @@ class PhoneLoginHandler(
         is ImmichResult.Failure ->
           LoginResult(success = false, errorMessage = errorMessage(context, outcome.error))
       }
-    return encode(result)
+    return encode(result.copy(requestId = request.id))
   }
 
   // Best-effort: a failed stats fetch doesn't fail the login the user is actually waiting on, it

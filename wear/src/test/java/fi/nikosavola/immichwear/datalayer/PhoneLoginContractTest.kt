@@ -13,10 +13,10 @@ class PhoneLoginContractTest {
     val json =
       immichJson.encodeToString(
         LoginRequest.serializer(),
-        LoginRequest(serverUrl = "https://immich.example.com", apiKey = "secret"),
+        LoginRequest("https://immich.example.com", apiKey = "secret", id = "1"),
       )
 
-    assertEquals("""{"serverUrl":"https://immich.example.com","apiKey":"secret"}""", json)
+    assertEquals("""{"serverUrl":"https://immich.example.com","apiKey":"secret","id":"1"}""", json)
   }
 
   @Test
@@ -35,9 +35,12 @@ class PhoneLoginContractTest {
     val json =
       immichJson.encodeToString(
         LoginResult.serializer(),
-        LoginResult(success = true, stats = LoginStats(total = 7, images = 5, videos = 2)),
+        LoginResult(true, stats = LoginStats(total = 7, images = 5, videos = 2), requestId = "1"),
       )
 
-    assertEquals("""{"success":true,"stats":{"total":7,"images":5,"videos":2}}""", json)
+    assertEquals(
+      """{"success":true,"stats":{"total":7,"images":5,"videos":2},"requestId":"1"}""",
+      json,
+    )
   }
 }

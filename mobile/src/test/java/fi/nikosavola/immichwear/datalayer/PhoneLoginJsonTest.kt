@@ -10,19 +10,19 @@ class PhoneLoginJsonTest {
   @Test
   fun `immichJsonEncode produces the field names the watch expects`() {
     val payload =
-      immichJsonEncode(LoginRequest(serverUrl = "https://immich.example.com", apiKey = "secret"))
+      immichJsonEncode(LoginRequest("https://immich.example.com", apiKey = "secret", id = "1"))
 
     assertEquals(
-      """{"serverUrl":"https://immich.example.com","apiKey":"secret"}""",
+      """{"serverUrl":"https://immich.example.com","apiKey":"secret","id":"1"}""",
       payload.decodeToString(),
     )
   }
 
   @Test
   fun `immichJsonDecode parses a successful result from the watch`() {
-    val result = immichJsonDecode("""{"success":true}""".encodeToByteArray())
+    val result = immichJsonDecode("""{"success":true,"requestId":"1"}""".encodeToByteArray())
 
-    assertEquals(LoginResult(success = true), result)
+    assertEquals(LoginResult(success = true, requestId = "1"), result)
   }
 
   @Test
