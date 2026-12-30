@@ -25,7 +25,7 @@ public final class fi/nikosavola/immichwear/data/api/ImmichClients {
 }
 
 public final class fi/nikosavola/immichwear/data/api/ImmichClientsKt {
-	public static final fun createImmichClients (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)Lfi/nikosavola/immichwear/data/api/ImmichClients;
+	public static final fun createImmichClients (Lkotlin/jvm/functions/Function0;)Lfi/nikosavola/immichwear/data/api/ImmichClients;
 }
 
 public final class fi/nikosavola/immichwear/data/api/ImmichEndpointsKt {
@@ -35,6 +35,12 @@ public final class fi/nikosavola/immichwear/data/api/ImmichEndpointsKt {
 
 public final class fi/nikosavola/immichwear/data/api/JsonConfigKt {
 	public static final fun getImmichJson ()Lkotlinx/serialization/json/Json;
+}
+
+public final class fi/nikosavola/immichwear/data/api/ServerAccess {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun getApiKey ()Ljava/lang/String;
+	public final fun getBaseUrl ()Ljava/lang/String;
 }
 
 public final class fi/nikosavola/immichwear/data/api/dto/AlbumDto {

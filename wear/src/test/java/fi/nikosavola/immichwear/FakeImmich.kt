@@ -58,7 +58,7 @@ internal class FakeImmich : ExternalResource() {
     cache: AssetCache,
     onAccountGone: suspend () -> Unit = {},
   ): ImmichRepository {
-    val clients = createImmichClients(settingsStore.apiKeySupplier, settingsStore.serverUrlSupplier)
+    val clients = createImmichClients(settingsStore.accessSupplier)
     return ImmichRepository(clients.api, settingsStore, cache, onAccountGone = onAccountGone)
   }
 

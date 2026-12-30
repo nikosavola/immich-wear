@@ -1,6 +1,7 @@
 package fi.nikosavola.immichwear.data
 
 import fi.nikosavola.immichwear.data.api.ImmichApi
+import fi.nikosavola.immichwear.data.api.ServerAccess
 import fi.nikosavola.immichwear.data.api.createImmichClients
 import fi.nikosavola.immichwear.data.api.dto.AlbumDto
 import fi.nikosavola.immichwear.data.api.dto.AssetDto
@@ -86,7 +87,7 @@ class ImmichRepository(
   }
 
   private suspend fun connectTo(serverUrl: String, apiKey: String): ImmichResult<UserDto> {
-    val probe = createImmichClients(apiKey = { apiKey }, serverBaseUrl = { serverUrl })
+    val probe = createImmichClients { ServerAccess(serverUrl, apiKey) }
     val userResult = runCatchingImmich { probe.api.getCurrentUser() }
     if (userResult is ImmichResult.Success) {
       changeAccount { settingsStore.save(serverUrl, apiKey, userResult.value.email) }

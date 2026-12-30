@@ -31,8 +31,7 @@ class ImmichApiFactoryTest {
   @Test
   fun `ping hits the server root with the api key header`() {
     runTest {
-      val clients =
-        createImmichClients(apiKey = { API_KEY }, serverBaseUrl = { server.url("/").toString() })
+      val clients = createImmichClients { ServerAccess(server.url("/").toString(), API_KEY) }
       server.enqueue(MockResponse().setBody("""{"res": "pong"}"""))
 
       val response = clients.api.ping()
@@ -46,10 +45,26 @@ class ImmichApiFactoryTest {
   }
 
   @Test
+  fun `a request reads the settings once, so its key and address belong together`() {
+    runTest {
+      var reads = 0
+      val clients = createImmichClients {
+        reads++
+        ServerAccess(server.url("/").toString(), "key-$reads")
+      }
+      server.enqueue(MockResponse().setBody("""{"res": "pong"}"""))
+
+      clients.api.ping()
+
+      assertEquals(1, reads)
+      assertEquals("key-1", server.takeRequest().getHeader("x-api-key"))
+    }
+  }
+
+  @Test
   fun `null api key omits the header`() {
     runTest {
-      val clients =
-        createImmichClients(apiKey = { null }, serverBaseUrl = { server.url("/").toString() })
+      val clients = createImmichClients { ServerAccess(server.url("/").toString(), null) }
       server.enqueue(MockResponse().setBody("""{"res": "pong"}"""))
 
       clients.api.ping()
@@ -61,11 +76,7 @@ class ImmichApiFactoryTest {
   @Test
   fun `a reverse-proxy path prefix on the server url is preserved`() {
     runTest {
-      val clients =
-        createImmichClients(
-          apiKey = { API_KEY },
-          serverBaseUrl = { server.url("/immich/").toString() },
-        )
+      val clients = createImmichClients { ServerAccess(server.url("/immich/").toString(), API_KEY) }
       server.enqueue(MockResponse().setBody("""{"res": "pong"}"""))
 
       clients.api.ping()
@@ -77,7 +88,7 @@ class ImmichApiFactoryTest {
   @Test
   fun `an unconfigured server url leaves the request pointed at the unreachable placeholder host`() {
     runTest {
-      val clients = createImmichClients(apiKey = { API_KEY }, serverBaseUrl = { null })
+      val clients = createImmichClients { ServerAccess(null, API_KEY) }
 
       try {
         clients.api.ping()
@@ -91,8 +102,7 @@ class ImmichApiFactoryTest {
   @Test
   fun `searchMetadata posts the request body to search-metadata`() {
     runTest {
-      val clients =
-        createImmichClients(apiKey = { API_KEY }, serverBaseUrl = { server.url("/").toString() })
+      val clients = createImmichClients { ServerAccess(server.url("/").toString(), API_KEY) }
       server.enqueue(MockResponse().setBody("""{"assets": {"items": [], "nextPage": null}}"""))
 
       val request = MetadataSearchRequest(size = 30)
@@ -109,8 +119,7 @@ class ImmichApiFactoryTest {
   @Test
   fun `a redirect is surfaced as an http error instead of followed`() {
     runTest {
-      val clients =
-        createImmichClients(apiKey = { API_KEY }, serverBaseUrl = { server.url("/").toString() })
+      val clients = createImmichClients { ServerAccess(server.url("/").toString(), API_KEY) }
       server.enqueue(
         MockResponse()
           .setResponseCode(302)
