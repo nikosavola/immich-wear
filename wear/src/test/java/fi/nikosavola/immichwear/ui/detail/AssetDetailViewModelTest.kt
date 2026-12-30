@@ -129,6 +129,23 @@ class AssetDetailViewModelTest {
     }
 
   @Test
+  fun `a page that was all shown already is followed by the next one`() = runBlocking {
+    val pages =
+      mapOf(
+        2 to TimelinePage(listOf(asset("a1")), nextPage = 3),
+        3 to TimelinePage(listOf(asset("a2")), nextPage = 4),
+      )
+    val shown = TimelineUiState.Loaded(listOf(asset("a1")), nextPage = 2)
+    val viewModel = viewModelOf("a1", { ImmichResult.Success(pages.getValue(it!!)) }, shown)
+
+    viewModel.loadMore().join()
+
+    val state = viewModel.awaitLoaded()
+    assertEquals(listOf("a1", "a2"), state.assets.map { it.id })
+    assertEquals(4, state.nextPage)
+  }
+
+  @Test
   fun `the EXIF fetch starts while the sibling list is still loading`() = runBlocking {
     val list = CompletableDeferred<ImmichResult<TimelinePage>>()
     val viewModel = viewModel { list.await() }
