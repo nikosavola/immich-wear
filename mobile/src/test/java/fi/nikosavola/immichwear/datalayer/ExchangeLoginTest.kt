@@ -24,6 +24,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 private const val WATCH = "watch-node"
+private val request = LoginRequest("https://immich.example.com", "key", id = "second")
 
 @RunWith(RobolectricTestRunner::class)
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -36,7 +37,7 @@ class ExchangeLoginTest {
       Tasks.forResult(1)
     }
 
-    val outcome = exchangeLogin(client, WATCH, byteArrayOf(1))
+    val outcome = exchangeLogin(client, WATCH, request)
 
     assertEquals(LoginOutcome.Success(stats = null), outcome)
     assertEquals(listOf(WATCH to LOGIN_REQUEST_PATH), client.sent)
@@ -49,7 +50,7 @@ class ExchangeLoginTest {
       Tasks.forException(ApiException(Status(CommonStatusCodes.NETWORK_ERROR)))
     }
 
-    val outcome = exchangeLogin(client, WATCH, byteArrayOf(1))
+    val outcome = exchangeLogin(client, WATCH, request)
 
     assertEquals(LoginOutcome.SendFailed, outcome)
     assertEquals(0L, currentTime)
@@ -66,14 +67,25 @@ class ExchangeLoginTest {
       Tasks.forResult(1)
     }
 
-    assertEquals(LoginOutcome.Success(stats = null), exchangeLogin(client, WATCH, byteArrayOf(1)))
+    assertEquals(LoginOutcome.Success(stats = null), exchangeLogin(client, WATCH, request))
+  }
+
+  @Test
+  fun `the late reply to an earlier attempt isn't taken for this one's`() = runTest {
+    val client = FakeMessageClient {
+      receive(LOGIN_RESULT_PATH, """{"success":false,"errorMessage":"old","requestId":"first"}""")
+      receive(LOGIN_RESULT_PATH, """{"success":true,"requestId":"second"}""")
+      Tasks.forResult(1)
+    }
+
+    assertEquals(LoginOutcome.Success(stats = null), exchangeLogin(client, WATCH, request))
   }
 
   @Test
   fun `a watch that never replies is given up on`() = runTest {
     val client = FakeMessageClient { Tasks.forResult(1) }
 
-    val outcome = exchangeLogin(client, WATCH, byteArrayOf(1))
+    val outcome = exchangeLogin(client, WATCH, request)
 
     assertEquals(LoginOutcome.SendFailed, outcome)
     assertTrue(client.listeners.isEmpty())

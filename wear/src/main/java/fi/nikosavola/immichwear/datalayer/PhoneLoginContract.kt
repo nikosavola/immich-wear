@@ -9,13 +9,16 @@ const val LOGIN_REQUEST_PATH = "/immich/login/request"
 const val LOGIN_RESULT_PATH = "/immich/login/result"
 const val LOGIN_CAPABILITY = "immich_wear_login"
 
-@Serializable data class LoginRequest(val serverUrl: String, val apiKey: String)
+/** The [LoginResult] repeats the [id]. Null comes from an older phone app. */
+@Serializable
+data class LoginRequest(val serverUrl: String, val apiKey: String, val id: String? = null)
 
 @Serializable
 data class LoginResult(
   val success: Boolean,
   val errorMessage: String? = null,
   val stats: LoginStats? = null,
+  val requestId: String? = null,
 )
 
 /**

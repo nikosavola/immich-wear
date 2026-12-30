@@ -5,6 +5,7 @@ import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.Wearable
+import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
@@ -54,9 +55,8 @@ class WatchLoginSender(private val context: Context) {
         null
       } ?: return LoginOutcome.NoWatchFound
 
-    val payload = immichJsonEncode(LoginRequest(serverUrl = serverUrl, apiKey = apiKey))
-
-    return exchangeLogin(messageClient, nodeId, payload)
+    val request = LoginRequest(serverUrl, apiKey, id = UUID.randomUUID().toString())
+    return exchangeLogin(messageClient, nodeId, request)
   }
 }
 
@@ -64,10 +64,10 @@ class WatchLoginSender(private val context: Context) {
 internal suspend fun exchangeLogin(
   messageClient: MessageClient,
   nodeId: String,
-  payload: ByteArray,
+  request: LoginRequest,
 ): LoginOutcome =
   try {
-    withTimeoutOrNull(RESULT_TIMEOUT_MS) { awaitResultAfterSending(messageClient, nodeId, payload) }
+    withTimeoutOrNull(RESULT_TIMEOUT_MS) { awaitResultAfterSending(messageClient, nodeId, request) }
       ?: LoginOutcome.SendFailed
   } catch (e: ApiException) {
     LoginOutcome.SendFailed
@@ -78,14 +78,21 @@ internal suspend fun exchangeLogin(
 private suspend fun awaitResultAfterSending(
   messageClient: MessageClient,
   nodeId: String,
-  payload: ByteArray,
+  request: LoginRequest,
 ): LoginOutcome {
   val reply = CompletableDeferred<LoginOutcome>()
   val listener = MessageClient.OnMessageReceivedListener { event ->
-    if (event.path == LOGIN_RESULT_PATH) reply.complete(toOutcome(event.data))
+    if (event.path == LOGIN_RESULT_PATH) {
+      val result = immichJsonDecode(event.data)
+      // The watch may still have been busy with an earlier attempt that this app gave up on. An
+      // older one doesn't say which request it answers.
+      val isEarlier = result?.requestId != null && result.requestId != request.id
+      if (!isEarlier) reply.complete(toOutcome(result))
+    }
   }
   try {
     messageClient.addListener(listener).await()
+    val payload = immichJsonEncode(request)
     val _ = messageClient.sendMessage(nodeId, LOGIN_REQUEST_PATH, payload).await()
     return reply.await()
   } finally {
@@ -95,11 +102,9 @@ private suspend fun awaitResultAfterSending(
 
 // internal (not private): unit-tested directly in WatchLoginSenderTest without needing Play
 // Services, since it's the only piece of the phone->watch round trip that's a pure function.
-internal fun toOutcome(payload: ByteArray): LoginOutcome {
-  val result = immichJsonDecode(payload) ?: return LoginOutcome.SendFailed
-  return if (result.success) {
-    LoginOutcome.Success(stats = result.stats)
-  } else {
-    LoginOutcome.Failure(result.errorMessage ?: "Unknown error")
+internal fun toOutcome(result: LoginResult?): LoginOutcome =
+  when {
+    result == null -> LoginOutcome.SendFailed
+    result.success -> LoginOutcome.Success(stats = result.stats)
+    else -> LoginOutcome.Failure(result.errorMessage ?: "Unknown error")
   }
-}

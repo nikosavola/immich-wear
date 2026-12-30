@@ -36,7 +36,7 @@ class PhoneLoginHandlerTest {
     immichJson
       .encodeToString(
         LoginRequest.serializer(),
-        LoginRequest(serverUrl = serverUrl, apiKey = apiKey),
+        LoginRequest(serverUrl = serverUrl, apiKey = apiKey, id = "attempt"),
       )
       .encodeToByteArray()
 
@@ -53,6 +53,7 @@ class PhoneLoginHandlerTest {
     assertTrue(reply.success)
     assertNull(reply.errorMessage)
     assertEquals(LoginStats(total = 7, images = 5, videos = 2), reply.stats)
+    assertEquals("attempt", reply.requestId)
     assertEquals(immich.url, immich.settingsStore.currentSettings().serverUrl)
   }
 
@@ -96,6 +97,7 @@ class PhoneLoginHandlerTest {
 
     assertFalse(reply.success)
     assertEquals("Invalid API key. Please connect again.", reply.errorMessage)
+    assertEquals("attempt", reply.requestId)
     assertNull(immich.settingsStore.currentSettings().apiKey)
   }
 
