@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import fi.nikosavola.immichwear.data.api.ServerAccess
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -60,11 +61,8 @@ class SettingsStore(
       // Screens collect this on the main thread.
       .flowOn(Dispatchers.IO)
 
-  /** Synchronous bridge for `createImmichClients`'s `serverBaseUrl: () -> String?` parameter. */
-  val serverUrlSupplier: () -> String? = { latest.serverUrl }
-
-  /** Synchronous bridge for `createImmichClients`'s `apiKey: () -> String?` parameter. */
-  val apiKeySupplier: () -> String? = { latest.apiKey }
+  /** Synchronous bridge for `createImmichClients`. */
+  val accessSupplier: () -> ServerAccess = { latest.run { ServerAccess(serverUrl, apiKey) } }
 
   suspend fun currentSettings(): Settings = settings.first()
 

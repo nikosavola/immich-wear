@@ -68,16 +68,16 @@ class SettingsStoreTest {
   }
 
   @Test
-  fun `apiKeySupplier and serverUrlSupplier reflect latest values synchronously`() = runTest {
-    assertNull(store.apiKeySupplier())
-    assertNull(store.serverUrlSupplier())
+  fun `accessSupplier reflects the latest values synchronously`() = runTest {
+    assertNull(store.accessSupplier().apiKey)
+    assertNull(store.accessSupplier().baseUrl)
 
     store.save("https://immich.example.com/", "key-1")
 
     // No `.first()`/collection on `settings` happened here: the write alone must keep the
     // synchronous suppliers current, since that is the whole point of the cache bridge.
-    assertEquals("key-1", store.apiKeySupplier())
-    assertEquals("https://immich.example.com/", store.serverUrlSupplier())
+    assertEquals("key-1", store.accessSupplier().apiKey)
+    assertEquals("https://immich.example.com/", store.accessSupplier().baseUrl)
   }
 
   @Test
@@ -114,12 +114,12 @@ class SettingsStoreTest {
     }
 
     val restarted = SettingsStore(dataStore, FakeApiKeyCipher())
-    assertNull(restarted.apiKeySupplier())
-    assertNull(restarted.serverUrlSupplier())
+    assertNull(restarted.accessSupplier().apiKey)
+    assertNull(restarted.accessSupplier().baseUrl)
 
     assertEquals("saved-key", restarted.currentSettings().apiKey)
-    assertEquals("saved-key", restarted.apiKeySupplier())
-    assertEquals("https://immich.example.com/", restarted.serverUrlSupplier())
+    assertEquals("saved-key", restarted.accessSupplier().apiKey)
+    assertEquals("https://immich.example.com/", restarted.accessSupplier().baseUrl)
   }
 
   @Test

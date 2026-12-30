@@ -23,13 +23,16 @@ private val jsonMediaType = "application/json".toMediaType()
 public class ImmichClients(public val api: ImmichApi, public val okHttpClient: OkHttpClient)
 
 /**
- * @param apiKey read on every request, not captured once: the key lives in user-editable settings
- *   and can change (or be cleared) while the client is alive.
- * @param serverBaseUrl same reasoning as [apiKey], but for the self-hosted server address. Expected
- *   to already be normalized (scheme + host + optional path prefix, single trailing slash) by
- *   SettingsStore; see its serverUrl normalizer.
+ * Where and as whom the requests go. [baseUrl] is a normalized address (scheme, host, optional path
+ * prefix and a trailing slash) as SettingsStore keeps it.
  */
-public fun createImmichClients(apiKey: () -> String?, serverBaseUrl: () -> String?): ImmichClients {
+public class ServerAccess(public val baseUrl: String?, public val apiKey: String?)
+
+/**
+ * @param access read once for every request, because the settings can change while the client
+ *   lives. One value, so that a key is never sent to another server than its own.
+ */
+public fun createImmichClients(access: () -> ServerAccess): ImmichClients {
   val okHttpClient =
     OkHttpClient.Builder()
       .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -42,8 +45,7 @@ public fun createImmichClients(apiKey: () -> String?, serverBaseUrl: () -> Strin
       // an HTTP error instead of following it.
       .followRedirects(false)
       .followSslRedirects(false)
-      .addInterceptor(ApiKeyInterceptor(apiKey))
-      .addInterceptor(DynamicBaseUrlInterceptor(serverBaseUrl))
+      .addInterceptor(ServerAccessInterceptor(access))
       .build()
 
   val retrofit =
@@ -56,30 +58,28 @@ public fun createImmichClients(apiKey: () -> String?, serverBaseUrl: () -> Strin
   return ImmichClients(retrofit.create(ImmichApi::class.java), okHttpClient)
 }
 
-private class ApiKeyInterceptor(private val apiKey: () -> String?) : Interceptor {
-  override fun intercept(chain: Interceptor.Chain): Response {
-    val key = apiKey() ?: return chain.proceed(chain.request())
-    val request = chain.request().newBuilder().addHeader(API_KEY_HEADER, key).build()
-    return chain.proceed(request)
-  }
-}
-
 /**
- * Rewrites every request built against [PLACEHOLDER_BASE_URL] to target the real, user-configured
- * server. The resolved target's path (if any, e.g. a reverse-proxy subpath like `/immich/`) is
- * prepended to the request's own path rather than replacing it, since Retrofit's `@GET("api/...")`
- * paths are already relative to the server root.
+ * Adds the key to every request built against [PLACEHOLDER_BASE_URL], and rewrites it to target the
+ * real, user-configured server. The resolved target's path (if any, e.g. a reverse-proxy subpath
+ * like `/immich/`) is prepended to the request's own path rather than replacing it, since
+ * Retrofit's `@GET("api/...")` paths are already relative to the server root.
  *
- * If [baseUrl] returns null (not configured yet) or an unparseable value, the request proceeds
- * unchanged against the placeholder host, which fails as a plain [java.io.IOException] (DNS
- * resolution failure) - the same failure shape as being offline. Callers are expected to check
- * settings before issuing a request (see the watch app's ImmichRepository), so this is a defensive
- * fallback, not the primary guard.
+ * If [ServerAccess.baseUrl] is null (not configured yet) or unparseable, the request proceeds
+ * against the placeholder host, which fails as a plain [java.io.IOException] (DNS resolution
+ * failure) - the same failure shape as being offline. Callers are expected to check settings before
+ * issuing a request (see the watch app's ImmichRepository), so this is a defensive fallback, not
+ * the primary guard.
  */
-private class DynamicBaseUrlInterceptor(private val baseUrl: () -> String?) : Interceptor {
+private class ServerAccessInterceptor(private val access: () -> ServerAccess) : Interceptor {
   override fun intercept(chain: Interceptor.Chain): Response {
-    val request = chain.request()
-    val target = baseUrl()?.toHttpUrlOrNull() ?: return chain.proceed(request)
+    val current = access()
+    val request =
+      chain
+        .request()
+        .newBuilder()
+        .apply { current.apiKey?.let { addHeader(API_KEY_HEADER, it) } }
+        .build()
+    val target = current.baseUrl?.toHttpUrlOrNull() ?: return chain.proceed(request)
 
     val pathPrefix = target.encodedPath.removeSuffix("/")
     val rewrittenUrl =

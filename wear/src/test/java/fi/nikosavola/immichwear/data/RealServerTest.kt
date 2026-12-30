@@ -119,9 +119,7 @@ class RealServerTest {
   @Test
   fun `a photo has its picture in each size`() {
     val photo = ask { timeline() }.items.first()
-    val settings = immich.settingsStore
-    val client =
-      createImmichClients(settings.apiKeySupplier, settings.serverUrlSupplier).okHttpClient
+    val client = createImmichClients(immich.settingsStore.accessSupplier).okHttpClient
 
     for (size in AssetThumbnailSize.entries) {
       val request = Request.Builder().url(thumbnailUrl(photo.id, size)).build()

@@ -43,11 +43,7 @@ class AppContainer(context: Context, apiKeyCipher: ApiKeyCipher = AndroidKeystor
       apiKeyCipher,
     )
 
-  private val clients =
-    createImmichClients(
-      apiKey = settingsStore.apiKeySupplier,
-      serverBaseUrl = settingsStore.serverUrlSupplier,
-    )
+  private val clients = createImmichClients(settingsStore.accessSupplier)
 
   val repository: ImmichRepository =
     ImmichRepository(
