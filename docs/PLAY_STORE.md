@@ -78,7 +78,7 @@ WHAT IT DOES
 - Swipe to see EXIF details and to favorite or unfavorite a photo.
 - A tile and a watch face complication that show a random favorite, or a random recent photo if you have no favorites.
 - Search by describing a photo, spoken or typed, with the smart search of your server.
-- Works with the phone companion app for sign-in, so you never type an API key on a watch.
+- Sign in once on your phone with your email and password or an API key. No typing on the watch.
 - Keeps recent photos handy when your connection drops.
 
 WHAT IT DOES NOT DO
@@ -89,9 +89,9 @@ WHAT IT DOES NOT DO
 
 REQUIREMENTS
 
-- A self-hosted Immich server your watch can reach, and an API key from it (Account settings, API Keys).
+- A self-hosted Immich server that your watch and phone can reach.
 - A Wear OS 3 or newer watch paired with an Android phone.
-- The Immich Wear companion app on that phone, used once to send your server details to the watch.
+- The Immich Wear companion app on that phone, used once to sign in.
 
 Privacy policy: https://nikosavola.github.io/immich-wear/privacy.html
 Source code: https://github.com/nikosavola/immich-wear
@@ -106,17 +106,18 @@ Immich and the Immich logo are trademarks of their respective owners. Immich Wea
 - Ads: No.
 - Advertising ID: No.
 - In-app purchases: No.
-- App access: the app needs an Immich server and an API key, so reviewers need both. See Reviewer
-  demo server below for the text to put in the App access form.
+- App access: the app needs an Immich server and an account on it, so reviewers need both. See
+  Reviewer demo server below for the text to put in the App access form.
 - Target audience: 13 and older. The app shows whatever is on the user's own server, and
   selecting children would put it under the Families policy for no benefit.
 - Data safety: the developer collects nothing and has no servers. The app does send requests to
   the server address the user typed in, so decide whether that counts as collection. The official
   Immich app (`app.alextran.immich`) declares Photos and Videos and Device or other IDs as optional
   data collected for app functionality, with nothing shared and data encrypted in transit. Immich
-  Wear only reads photos from the user's server and sends back favorite changes and the API key.
-  The watch manifest allows cleartext HTTP for home servers, so do not claim "encrypted in
-  transit" without qualification. Pick one of the answers below and use it everywhere:
+  Wear only reads photos from the user's server and sends back favorite changes, the API key, and
+  the email and password at sign-in. Both manifests allow cleartext HTTP for home
+  servers, so do not claim "encrypted in transit" without qualification. Pick one of the answers
+  below and use it everywhere:
   - Nothing collected, nothing shared. Defensible because the developer never receives any data.
   - Match Immich: Photos and Videos plus Device or other IDs, optional, app functionality, not
     shared.
@@ -130,22 +131,26 @@ Immich and the Immich logo are trademarks of their respective owners. Immich Wea
 ## Reviewer demo server
 
 Use the official Immich demo at <https://demo.immich.app>. Its login page publishes a demo user,
-and the demo is reset regularly, so reviewers create their own API key instead of being given
-one. Checked on 8 December 2026 against Immich 3.4.2: the demo login works, creating an API key
+and the demo is reset regularly. The phone app signs in with that user and makes the API key itself.
+Checked on 8 December 2026 against Immich 3.4.2: the demo login works, creating an API key
 with all permissions works, and every call the app makes (user, statistics, albums, memories,
 metadata search, thumbnails, asset details) answers as expected. Uploads are disabled on the demo,
 which does not matter here because the app only reads photos and favorites them. The demo moved to
 Immich 4 since then. By its API description and source, every call the app makes is still there.
 
-Put this in the App access form. The field takes at most 500 characters:
+Before a submission, sign in to the demo once with the phone app of that release. That has not been
+tried yet.
+
+Put this in the App access form, together with the email and password of the demo user in their own
+fields. The text takes at most 500 characters. It is for the first version after
+0.1.7, because the phone app of 0.1.7 only takes an API key:
 
 ```text
 Use a watch paired with a phone and install Immich Wear on both, because the watch signs in through the phone app.
-1) In a browser, open https://demo.immich.app and click Login as demo user.
-2) Account Settings, API Keys: create a key with all permissions and copy it.
-3) On the phone, open Immich Wear, enter https://demo.immich.app and the key, tap Send to watch.
-4) Open Immich Wear on the watch.
-The demo resets regularly, so create a new key for each review.
+1) On the phone, open Immich Wear. It shows the name of the connected watch.
+2) Enter the server https://demo.immich.app and the email and password given here, and tap Sign in.
+3) Open Immich Wear on the watch. It shows the photos of the demo server.
+The demo resets regularly. If the watch asks to sign in again, repeat step 2.
 ```
 
 The demo is someone else's server, so it can change or go away. If it stops working before a
@@ -156,10 +161,9 @@ review, or Play asks for fixed credentials, run your own instead:
 2. Create an admin and a reviewer user, upload about a dozen generated pictures (made with
    `magick -seed N -size 1024x768 plasma:fractal -blur 0x3 demo-N.jpg`), add two or three
    albums, and favorite a few pictures.
-3. Create an API key with all permissions for the reviewer user, and give its address and key in
-   the App access form instead of the steps above.
+3. Give its address, and the email and password of the reviewer user, in the App access form.
 4. Before each submission, check that the address answers from outside your network and that the
-   key still works.
+   sign-in still works.
 
 ## Review notes
 

@@ -7,9 +7,20 @@ with your information.
 
 ## What the apps do with your information
 
-You sign in with your own Immich server address and an API key from that server. You type them
-into the phone companion, which sends them to the watch over Google Play services' Wearable Data
-Layer. The phone app does not keep them after the transfer.
+You sign in on the phone companion with the address of your own Immich server, and either your email
+and password or an API key from that server.
+
+With email and password, the phone app signs in to your server and has it make an API key for the
+watch, named "Immich Wear", with only the permissions that the watch app needs. Then it ends that
+session. If the watch can't use the key, the phone app deletes it from your server. If the watch
+doesn't answer or you close the app too early, the key can stay there until you delete it.
+Your email and password are sent to your server and nowhere else. The phone app does not store your
+password, and the watch never gets it.
+
+The phone app sends the server address and the API key to the watch over Google Play services'
+Wearable Data Layer. It clears them, your email and your password from the form once the watch has
+signed in. To tell you whether your watch is ready, it also looks up the name of the connected watch
+and whether Immich Wear is on it.
 
 The watch app stores your server address, your account email as reported by your server, and your
 API key. The API key is encrypted with a key held in the Android Keystore. The watch app then asks
@@ -40,12 +51,14 @@ it and does not receive anything from it.
 
 Requests go to the server address you entered. If you enter an address that starts with `http://`,
 for example a server on your home network, the traffic is not encrypted and anyone on that network
-can read it, including your API key. Use `https://` where you can.
+can read it, including your password and API key. Use `https://` where
+you can.
 
 ## Google Play services
 
 The phone and watch apps use Google Play services' Wearable Data Layer to pass your sign-in
-details from the phone to the watch. Google handles that transport under its own terms and privacy
+details from the phone to the watch, to find the watch, and to open the Play Store page of the other
+app when you ask for it. Google handles that transport under its own terms and privacy
 policy. No server run by the developer is involved.
 
 ## Data retention and deletion
@@ -60,11 +73,12 @@ Everything the watch app stores is on your watch:
 - Clear the app's storage in the watch settings, or uninstall the app, to remove everything it
   stored.
 - Your Immich server and the photos on it are not touched by any of this. Manage them in Immich.
-- You can revoke the API key in your Immich account settings at any time.
+- You can revoke the API key in your Immich account settings at any time. Signing out on the watch
+  does not remove it from the server.
 
 ## Permissions and why they are asked for
 
-- Network access (watch). Reaches your Immich server. Required.
+- Network access (watch and phone). Reaches your Immich server. Required.
 
 ## Children
 
