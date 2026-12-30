@@ -119,15 +119,18 @@ def upload(token: str, index: int, taken: datetime) -> str:
     return call("POST", "/assets", token, body, f"multipart/form-data; boundary={boundary}")["id"]
 
 
-def share_album(token: str, taken: datetime) -> None:
-    """Another person's album with two of their photos, for the account of [token] to look at."""
+def share_albums(token: str, taken: datetime, own: list[str]) -> None:
+    """Two albums with two photos of another person, one of them next to a page and more of [own]."""
     friend = {"email": "friend@example.org", "password": uuid.uuid4().hex}
-    post("/admin/users", token, name="Friend", **friend)
+    friends_id = post("/admin/users", token, name="Friend", **friend)["id"]
     friends_token = post("/auth/login", **friend)["accessToken"]
     ids = [upload(friends_token, 100 + i, taken - timedelta(days=100 + i)) for i in range(2)]
     me = call("GET", "/users/me", token)["id"]
     viewer = [{"userId": me, "role": "viewer"}]
     post("/albums", friends_token, albumName="Shared", assetIds=ids, albumUsers=viewer)
+    everyone = [{"userId": friends_id, "role": "editor"}]
+    family = post("/albums", token, albumName="Family", assetIds=own, albumUsers=everyone)["id"]
+    call("PUT", f"/albums/{family}/assets", friends_token, json.dumps({"ids": ids}).encode())
 
 
 def fill() -> str:
@@ -142,7 +145,7 @@ def fill() -> str:
     archive = json.dumps({"ids": [archived], "visibility": "archive"}).encode()
     call("PUT", "/assets", token, archive)
     post("/albums", token, albumName="Trip", assetIds=[*ids[3:7], archived])
-    share_album(token, today)
+    share_albums(token, today, ids)
     post(
         "/memories",
         token,

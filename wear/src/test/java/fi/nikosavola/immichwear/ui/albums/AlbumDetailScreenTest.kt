@@ -6,7 +6,6 @@ import fi.nikosavola.immichwear.R
 import fi.nikosavola.immichwear.string
 import fi.nikosavola.immichwear.ui.timeline.PagedAssetsViewModel
 import fi.nikosavola.immichwear.waitForText
-import okhttp3.mockwebserver.MockResponse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -27,7 +26,7 @@ class AlbumDetailScreenTest {
   }
 
   private fun showAlbum(name: String) {
-    immich.server.enqueue(MockResponse().setBody("""{"assets": {"items": [], "nextPage": null}}"""))
+    immich.serve("/api/search/metadata" to """{"assets": {"items": [], "nextPage": null}}""")
     val viewModel = PagedAssetsViewModel({ page -> immich.repository.albumAssets("al1", page) })
     composeRule.setContent {
       AlbumDetailScreen(

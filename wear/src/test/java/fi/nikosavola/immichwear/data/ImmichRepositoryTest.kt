@@ -4,11 +4,14 @@ import fi.nikosavola.immichwear.API_KEY
 import fi.nikosavola.immichwear.FakeImmich
 import java.time.LocalDate
 import java.util.TimeZone
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.RecordedRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -234,36 +237,109 @@ class ImmichRepositoryTest {
     assertEquals("""{"isFavorite":true}""", recorded.body.readUtf8())
   }
 
+  private fun album(id: String, assets: String = "", isShared: Boolean = false) =
+    """{"id": "$id", "albumName": "Name", "assetCount": 2, "shared": $isShared,""" +
+      """ "assets": [$assets]}"""
+
+  private fun photo(id: String, day: Int) =
+    """{"id": "$id", "type": "IMAGE", "originalFileName": "$id.jpg", "isFavorite": false,""" +
+      """ "localDateTime": "2026-01-0${day}T00:00:00Z"}"""
+
+  // Somebody else shared "al2", and "al1" is only the user's own. Old servers don't find "a2".
+  private fun serveAlbums(version: Int, nextPage: Int? = null): List<RecordedRequest> {
+    val requests = CopyOnWriteArrayList<RecordedRequest>()
+    val isOld = version < 3
+    immich.server.dispatcher =
+      object : Dispatcher() {
+        override fun dispatch(request: RecordedRequest): MockResponse {
+          requests += request
+          val found = if (isOld) photo("a1", day = 1) else photo("a1", 1) + "," + photo("a2", 2)
+          val body =
+            when (request.path) {
+              "/api/server/version" -> """{"major": $version, "minor": 7, "patch": 5}"""
+              "/api/albums" ->
+                if (isOld) "[${album("al1")}]" else "[${album("al1")},${album("al2")}]"
+              "/api/albums?shared=true" -> "[${album("al1")},${album("al2")}]"
+              "/api/search/metadata" ->
+                """{"assets": {"items": [$found], "nextPage": ${nextPage?.let { "\"$it\"" }}}}"""
+              "/api/albums/al1?withoutAssets=true" -> album("al1")
+              "/api/albums/al2?withoutAssets=true" -> album("al2", isShared = true)
+              "/api/albums/al1",
+              "/api/albums/al2" -> album("al", photo("a1", day = 1) + "," + photo("a2", day = 2))
+              else -> error("${request.path}")
+            }
+          return MockResponse().setBody(body)
+        }
+      }
+    immich.connect()
+    return requests
+  }
+
+  private fun <T> ImmichResult<T>.value(): T = (this as ImmichResult.Success).value
+
   @Test
-  fun `albums fetches the list`() = runTest {
-    immich.server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
-    immich.repository.connect(immich.url, API_KEY)
-    immich.takeRequest()
-    immich.server.enqueue(
-      MockResponse().setBody("""[{"id": "al1", "albumName": "Vacation", "assetCount": 3}]"""),
-    )
+  fun `albums that others shared are listed on every server version`() = runTest {
+    for (version in 2..3) {
+      val requests = serveAlbums(version)
 
-    val result = immich.repository.albums()
-
-    assertTrue(result is ImmichResult.Success)
-    val albums = (result as ImmichResult.Success).value
-    assertEquals(1, albums.size)
-    assertEquals("al1", albums[0].id)
-    assertEquals("/api/albums", immich.takeRequest().path)
+      assertEquals(listOf("al1", "al2"), immich.repository.albums().value().map { it.id })
+      assertEquals(version == 2, requests.any { it.path == "/api/albums?shared=true" })
+    }
   }
 
   @Test
-  fun `albumAssets scopes the search to the given album id`() = runTest {
-    immich.server.enqueue(MockResponse().setBody("""{"id": "u1", "email": "$EMAIL"}"""))
-    immich.repository.connect(immich.url, API_KEY)
-    immich.takeRequest()
-    immich.server.enqueue(MockResponse().setBody("""{"assets": {"items": [], "nextPage": null}}"""))
+  fun `the photos of others in an album are shown on every server version`() = runTest {
+    for (version in 2..3) {
+      val requests = serveAlbums(version)
 
-    immich.repository.albumAssets("al1")
+      val page = immich.repository.albumAssets("al2").value()
 
-    val recorded = immich.takeRequest()
-    assertEquals("/api/search/metadata", recorded.path)
-    assertEquals("""{"size":30,"order":"desc","albumIds":["al1"]}""", recorded.body.readUtf8())
+      assertEquals(
+        if (version == 2) listOf("a2", "a1") else listOf("a1", "a2"),
+        page.items.map { it.id },
+      )
+      assertEquals(null, page.nextPage)
+      assertEquals(version == 2, requests.any { it.path == "/api/albums/al2" })
+      val search = requests.single { it.path == "/api/search/metadata" }
+      assertEquals("""{"size":30,"order":"desc","albumIds":["al2"]}""", search.body.readUtf8())
+    }
+  }
+
+  @Test
+  fun `the photos of others are also shown next to many of one's own`() = runTest {
+    serveAlbums(version = 2, nextPage = 2)
+
+    val page = immich.repository.albumAssets("al2").value()
+
+    assertEquals(listOf("a2", "a1"), page.items.map { it.id })
+    assertEquals(null, page.nextPage)
+  }
+
+  @Test
+  fun `an archived photo in an album of one's own is shown on every server version`() = runTest {
+    for (version in 2..3) {
+      serveAlbums(version)
+
+      val photos = immich.repository.albumAssets("al1").value().items.map { it.id }
+      assertEquals(setOf("a1", "a2"), photos.toSet())
+    }
+  }
+
+  @Test
+  fun `an album of one's own comes in pages on every server version`() = runTest {
+    for (version in 2..3) {
+      serveAlbums(version, nextPage = 2)
+
+      assertEquals(2, immich.repository.albumAssets("al1").value().nextPage)
+    }
+  }
+
+  @Test
+  fun `albums are still listed when the server doesn't tell its version`() = runTest {
+    immich.serve("/api/albums" to "[${album("al1")}]")
+    immich.connect()
+
+    assertEquals(listOf("al1"), immich.repository.albums().value().map { it.id })
   }
 
   @Test

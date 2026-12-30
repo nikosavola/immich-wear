@@ -88,11 +88,12 @@ class RealServerTest {
   }
 
   @Test
-  fun `an album lists its photos, also an archived one`() {
+  fun `an album lists as many photos as it says it has`() {
     val album = ask { albums() }.single { it.albumName == "Trip" }
 
-    assertEquals(5, album.assetCount)
-    assertEquals(5, ask { albumAssets(album.id) }.items.size)
+    // Without the archived one before version 3.
+    assertTrue("${album.assetCount}", album.assetCount in 4..5)
+    assertEquals(album.assetCount, ask { albumAssets(album.id) }.items.size)
   }
 
   @Test
@@ -101,6 +102,21 @@ class RealServerTest {
 
     assertEquals(2, album.assetCount)
     assertEquals(2, ask { albumAssets(album.id) }.items.size)
+  }
+
+  @Test
+  fun `an album with many photos of one's own also lists those of others`() {
+    val album = ask { albums() }.single { it.albumName == "Family" }
+
+    var page = ask { albumAssets(album.id) }
+    val photos = page.items.toMutableList()
+    while (page.nextPage != null) {
+      page = ask { albumAssets(album.id, page.nextPage) }
+      photos += page.items
+    }
+
+    assertEquals(PHOTOS + 2, album.assetCount)
+    assertEquals(PHOTOS + 2, photos.distinctBy { it.id }.size)
   }
 
   @Test

@@ -63,6 +63,8 @@ class ImmichRepository(
   // Never held across a fetch, so that requests of different screens don't wait for each other.
   private val cacheLock = Mutex()
 
+  private val sharedAlbums = SharedAlbums(api)
+
   private val favoriteChanges = ConcurrentHashMap<String, Boolean>()
 
   private val mutableFavoriteUpdates = MutableSharedFlow<FavoriteUpdate>()
@@ -169,15 +171,16 @@ class ImmichRepository(
     return result
   }
 
-  suspend fun albums(): ImmichResult<List<AlbumDto>> = configured { api.getAlbums() }
+  suspend fun albums(): ImmichResult<List<AlbumDto>> = configured { sharedAlbums.list() }
 
   /**
-   * Fetches one page of an album's assets, newest first. The album-by-id endpoint does not return
-   * assets inline on this server version, so this scopes the same search used by [timeline] with
-   * `albumIds`.
+   * Fetches one page of an album's assets, newest first, with the same search as [timeline]. The
+   * server doesn't return them with the album since version 3.
    */
-  suspend fun albumAssets(albumId: String, page: Int? = null): ImmichResult<TimelinePage> =
-    search(page, albumIds = listOf(albumId))
+  suspend fun albumAssets(albumId: String, page: Int? = null): ImmichResult<TimelinePage> {
+    val search = suspend { search(page, albumIds = listOf(albumId)) }
+    return if (page == null) sharedAlbums.firstPhotos(albumId, search) else search()
+  }
 
   /** Fetches one page of favorited assets, newest first. Cached like [timeline]. */
   suspend fun favorites(page: Int? = null): ImmichResult<TimelinePage> =
