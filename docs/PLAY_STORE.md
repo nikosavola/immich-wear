@@ -69,14 +69,15 @@ screenshot was taken by hand. It is also the tile preview shipped in
 ### Full description
 
 ```text
-Immich Wear is an unofficial Wear OS client for your self-hosted Immich server. Browse your photos from your wrist, favorite the ones you like, and glance at a photo from a tile.
+Immich Wear is an unofficial Wear OS client for your self-hosted Immich server. Browse your photos from your wrist, search them by describing what is on them, favorite the ones you like, and glance at a photo from a tile or your watch face.
 
 WHAT IT DOES
 
 - Recent photos, albums, favorites and "on this day" memories, in a grid made for round watch screens.
 - A full-screen viewer with pinch and double-tap zoom.
 - Swipe to see EXIF details and to favorite or unfavorite a photo.
-- A tile that shows a random favorite, or a random recent photo if you have no favorites.
+- A tile and a watch face complication that show a random favorite, or a random recent photo if you have no favorites.
+- Search by describing a photo, spoken or typed, with the smart search of your server.
 - Works with the phone companion app for sign-in, so you never type an API key on a watch.
 - Keeps recent photos handy when your connection drops.
 

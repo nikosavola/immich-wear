@@ -1,4 +1,4 @@
-An unofficial Immich client for Wear OS. Browse your recent photos, albums, favorites, and "on this day" memories, favorite an asset, and glance at a random photo from a tile, all from your wrist. Not affiliated with or endorsed by the Immich project.
+An unofficial Immich client for Wear OS. Browse your recent photos, albums, favorites, and "on this day" memories, search them by describing what is on them, favorite an asset, and glance at a random photo from a tile or your watch face, all from your wrist. Not affiliated with or endorsed by the Immich project.
 
 Requires a self-hosted Immich server reachable from the watch, and an API key for it (Account settings > API Keys in the Immich web UI).
 
