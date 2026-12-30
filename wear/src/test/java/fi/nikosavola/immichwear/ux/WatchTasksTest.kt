@@ -19,9 +19,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.wear.input.RemoteInputIntentHelper
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
+import fi.nikosavola.immichwear.R
 import fi.nikosavola.immichwear.TestImmichApp
 import fi.nikosavola.immichwear.assumeFormOnWatch
 import fi.nikosavola.immichwear.data.api.dto.AssetDto
+import fi.nikosavola.immichwear.string
 import fi.nikosavola.immichwear.ui.MainActivity
 import fi.nikosavola.immichwear.ui.detail.formatTakenAt
 import fi.nikosavola.immichwear.ui.navigation.ImmichRoutes
@@ -42,6 +44,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowToast
 
 private const val QUIET_ROUNDS = 4
 private const val QUIET_MILLIS = 25L
@@ -214,6 +217,16 @@ abstract class WatchTasksTest(private val screen: String, private val font: Floa
       describe(words)
       journey.await(Regex("Search"))
     }
+  }
+
+  @Test
+  fun `a watch without a way to enter text says so`() {
+    openApp()
+    shadowOf(rule.activity.application).checkActivities(true)
+    journey.tap(Regex("Search"))
+    settle()
+
+    assertEquals(string(R.string.search_no_input), ShadowToast.getTextOfLatestToast())
   }
 
   // Answers the watch's own input, or cancels it without [words].

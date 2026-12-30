@@ -170,31 +170,8 @@ class NavGraphTest {
     }
   }
 
-  @Test
-  fun `the lists under the settings also go away when the phone signs in to another`() {
-    val container = appContainer()
-    runBlocking { container.settingsStore.save(immich.url, API_KEY) }
-    lateinit var navController: NavHostController
-    composeRule.setContent {
-      navController = rememberSwipeDismissableNavController()
-      ImmichNavHost(container, navController)
-    }
-    composeRule.runOnIdle {
-      navController.navigate(ImmichRoutes.ALBUMS)
-      navController.navigate(ImmichRoutes.SETTINGS)
-    }
-
-    runBlocking { container.settingsStore.save(immich.url, "another key") }
-
-    composeRule.waitUntil {
-      navController.previousBackStackEntry?.destination?.route == ImmichRoutes.HOME
-    }
-    assertEquals(ImmichRoutes.SETTINGS, navController.currentDestination?.route)
-  }
-
-  @Test
-  fun `a search and the viewer after it ask for the words as they were said`() {
-    val words = "Kes\u00e4 & talvi 50% / 2025?"
+  // Opens the photo "a1" as the result of a search for [words], and returns the requests.
+  private fun search(words: String, open: (NavHostController) -> Unit): List<String> {
     val searches = CopyOnWriteArrayList<String>()
     immich.server.dispatcher =
       object : Dispatcher() {
@@ -218,15 +195,53 @@ class NavGraphTest {
     composeRule.runOnIdle { navController.navigate(SearchRoutes.results(words)) }
     composeRule.waitForContentDescription(nameOf("a1"))
     composeRule.onNodeWithText(words).assertExists()
-    composeRule.runOnIdle {
-      navController.navigate(SearchRoutes.assetDetail(words, "a1"))
-    }
+    open(navController)
     composeRule.waitUntil(WAIT_TIMEOUT_MS) {
       composeRule.waitForIdle()
-      searches.size >= 2
+      navController.currentDestination?.route != SearchRoutes.PATTERN
+    }
+    composeRule.waitForContentDescription(nameOf("a1"))
+    return searches
+  }
+
+  @Test
+  fun `a search and the viewer after it ask for the words as they were said`() {
+    val words = "Kes\u00e4 & talvi 50% / 2025?"
+    // As after the process was recreated, without the photos of the search.
+    val searches = search(words) { it.navigate(SearchRoutes.assetDetail(words, "a1")) }
+
+    assertEquals(2, searches.size)
+    assertTrue("$searches", searches.all { """"query":"$words"""" in it })
+  }
+
+  @Test
+  fun `a photo that was found opens without searching again`() {
+    val searches =
+      search("beach") { composeRule.onNodeWithContentDescription(nameOf("a1")).performClick() }
+
+    assertEquals(1, searches.size)
+  }
+
+  @Test
+  fun `the lists under the settings also go away when the phone signs in to another`() {
+    val container = appContainer()
+    runBlocking { container.settingsStore.save(immich.url, API_KEY) }
+    lateinit var navController: NavHostController
+    composeRule.setContent {
+      navController = rememberSwipeDismissableNavController()
+      ImmichNavHost(container, navController)
+    }
+    composeRule.runOnIdle {
+      navController.navigate(ImmichRoutes.ALBUMS)
+      navController.navigate(ImmichRoutes.SETTINGS)
     }
 
-    assertTrue("$searches", searches.all { """"query":"$words"""" in it })
+    runBlocking { container.settingsStore.save(immich.url, "another key") }
+
+    composeRule.waitUntil {
+      navController.previousBackStackEntry?.destination?.route == ImmichRoutes.HOME
+    }
+    assertEquals(ImmichRoutes.SETTINGS, navController.currentDestination?.route)
   }
 
   @Test
