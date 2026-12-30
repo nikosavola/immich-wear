@@ -11,7 +11,6 @@ import fi.nikosavola.immichwear.FakeImmich
 import fi.nikosavola.immichwear.R
 import fi.nikosavola.immichwear.string
 import fi.nikosavola.immichwear.waitForText
-import okhttp3.mockwebserver.MockResponse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -36,7 +35,7 @@ class AlbumsScreenTest {
 
   @Test
   fun `an empty album list shows the empty-state message`() {
-    immich.server.enqueue(MockResponse().setBody("[]"))
+    immich.serve("/api/albums" to "[]")
     val viewModel = AlbumsViewModel(immich.repository)
 
     composeRule.setContent {
@@ -48,8 +47,8 @@ class AlbumsScreenTest {
 
   @Test
   fun `tapping an album invokes onAlbumClick with its id`() {
-    immich.server.enqueue(
-      MockResponse().setBody("""[{"id": "al1", "albumName": "Vacation", "assetCount": 3}]"""),
+    immich.serve(
+      "/api/albums" to """[{"id": "al1", "albumName": "Vacation", "assetCount": 3}]""",
     )
     val viewModel = AlbumsViewModel(immich.repository)
     var clickedAlbumId by mutableStateOf<String?>(null)

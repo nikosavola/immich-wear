@@ -7,15 +7,23 @@ public final class fi/nikosavola/immichwear/data/api/AssetThumbnailSize : java/l
 }
 
 public abstract interface class fi/nikosavola/immichwear/data/api/ImmichApi {
-	public abstract fun getAlbum (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun getAlbums (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getAlbum (Ljava/lang/String;Ljava/lang/Boolean;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun getAlbum$default (Lfi/nikosavola/immichwear/data/api/ImmichApi;Ljava/lang/String;Ljava/lang/Boolean;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun getAlbums (Ljava/lang/Boolean;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun getAlbums$default (Lfi/nikosavola/immichwear/data/api/ImmichApi;Ljava/lang/Boolean;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun getAssetInfo (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun getAssetStatistics (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun getCurrentUser (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun getMemories (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getServerVersion (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun ping (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun searchMetadata (Lfi/nikosavola/immichwear/data/api/dto/MetadataSearchRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun updateAsset (Ljava/lang/String;Lfi/nikosavola/immichwear/data/api/dto/UpdateAssetRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class fi/nikosavola/immichwear/data/api/ImmichApi$DefaultImpls {
+	public static synthetic fun getAlbum$default (Lfi/nikosavola/immichwear/data/api/ImmichApi;Ljava/lang/String;Ljava/lang/Boolean;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun getAlbums$default (Lfi/nikosavola/immichwear/data/api/ImmichApi;Ljava/lang/Boolean;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
 public final class fi/nikosavola/immichwear/data/api/ImmichClients {
@@ -45,19 +53,23 @@ public final class fi/nikosavola/immichwear/data/api/ServerAccess {
 
 public final class fi/nikosavola/immichwear/data/api/dto/AlbumDto {
 	public static final field Companion Lfi/nikosavola/immichwear/data/api/dto/AlbumDto$Companion;
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;ZLjava/util/List;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;ZLjava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()I
 	public final fun component4 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;)Lfi/nikosavola/immichwear/data/api/dto/AlbumDto;
-	public static synthetic fun copy$default (Lfi/nikosavola/immichwear/data/api/dto/AlbumDto;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;ILjava/lang/Object;)Lfi/nikosavola/immichwear/data/api/dto/AlbumDto;
+	public final fun component5 ()Z
+	public final fun component6 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;ZLjava/util/List;)Lfi/nikosavola/immichwear/data/api/dto/AlbumDto;
+	public static synthetic fun copy$default (Lfi/nikosavola/immichwear/data/api/dto/AlbumDto;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;ZLjava/util/List;ILjava/lang/Object;)Lfi/nikosavola/immichwear/data/api/dto/AlbumDto;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAlbumName ()Ljava/lang/String;
 	public final fun getAlbumThumbnailAssetId ()Ljava/lang/String;
 	public final fun getAssetCount ()I
+	public final fun getAssets ()Ljava/util/List;
 	public final fun getId ()Ljava/lang/String;
+	public final fun getShared ()Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -397,6 +409,37 @@ public final synthetic class fi/nikosavola/immichwear/data/api/dto/ServerPingRes
 }
 
 public final class fi/nikosavola/immichwear/data/api/dto/ServerPingResponse$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class fi/nikosavola/immichwear/data/api/dto/ServerVersionResponse {
+	public static final field Companion Lfi/nikosavola/immichwear/data/api/dto/ServerVersionResponse$Companion;
+	public fun <init> (III)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun copy (III)Lfi/nikosavola/immichwear/data/api/dto/ServerVersionResponse;
+	public static synthetic fun copy$default (Lfi/nikosavola/immichwear/data/api/dto/ServerVersionResponse;IIIILjava/lang/Object;)Lfi/nikosavola/immichwear/data/api/dto/ServerVersionResponse;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMajor ()I
+	public final fun getMinor ()I
+	public final fun getPatch ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class fi/nikosavola/immichwear/data/api/dto/ServerVersionResponse$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lfi/nikosavola/immichwear/data/api/dto/ServerVersionResponse$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lfi/nikosavola/immichwear/data/api/dto/ServerVersionResponse;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lfi/nikosavola/immichwear/data/api/dto/ServerVersionResponse;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class fi/nikosavola/immichwear/data/api/dto/ServerVersionResponse$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 

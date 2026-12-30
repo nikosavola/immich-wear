@@ -20,6 +20,7 @@ import fi.nikosavola.immichwear.data.api.dto.MemoryDto
 import fi.nikosavola.immichwear.data.api.dto.MetadataSearchRequest
 import fi.nikosavola.immichwear.data.api.dto.SearchAssetResponse
 import fi.nikosavola.immichwear.data.api.dto.SearchMetadataResponse
+import fi.nikosavola.immichwear.data.api.dto.ServerVersionResponse
 import fi.nikosavola.immichwear.data.api.dto.UpdateAssetRequest
 import fi.nikosavola.immichwear.data.api.dto.UserDto
 import fi.nikosavola.immichwear.data.api.immichJson
@@ -143,6 +144,7 @@ internal class DemoServer {
     val id = path.removePrefix("assets/").substringBefore('/')
     return when {
       request.getHeader("x-api-key") != DEMO_KEY -> MockResponse().setResponseCode(401)
+      path == "server/version" -> json(ServerVersionResponse(major = 3, minor = 4, patch = 3))
       path == "users/me" -> json(UserDto(id = "u1", email = DEMO_EMAIL))
       path == "search/metadata" -> json(search(request.decode()))
       path == "albums" -> json(albums)
