@@ -3,8 +3,8 @@
 
     scripts/immich_server.py v3.4.3      or "release" for the newest version
 
-Prints IMMICH_TEST_URL and IMMICH_TEST_KEY for RealServerTest. The key has the permissions that the
-README asks for, and no others.
+Prints IMMICH_TEST_URL and IMMICH_TEST_KEY for RealServerTest, and IMMICH_TEST_PASSWORD for
+RealServerSignInTest. The key has the permissions that the README asks for, and no others.
 """
 
 import json
@@ -138,8 +138,8 @@ def share_albums(token: str, taken: datetime, own: list[str]) -> None:
     call("PUT", f"/albums/{family}/assets", friends_token, json.dumps({"ids": ids}).encode())
 
 
-def fill() -> str:
-    account = {"email": "test@example.org", "password": uuid.uuid4().hex}
+def fill(password: str) -> str:
+    account = {"email": "test@example.org", "password": password}
     post("/auth/admin-sign-up", name="Test", **account)
     token = post("/auth/login", **account)["accessToken"]
 
@@ -174,7 +174,9 @@ def main() -> None:
         sys.exit(__doc__)
     start(sys.argv[1])
     wait_for("Starting Immich", answers)
-    print(f"IMMICH_TEST_URL={URL}\nIMMICH_TEST_KEY={fill()}")
+    password = uuid.uuid4().hex
+    print(f"IMMICH_TEST_URL={URL}\nIMMICH_TEST_KEY={fill(password)}")
+    print(f"IMMICH_TEST_PASSWORD={password}")
 
 
 if __name__ == "__main__":

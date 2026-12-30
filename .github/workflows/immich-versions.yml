@@ -1,5 +1,5 @@
 name: Immich versions
-# The watch's requests against real servers. Weekly, because a new version of Immich can change
+# The requests of the watch and the phone against real servers. Weekly, because a new version of Immich can change
 # them without a change here.
 on:
   schedule:
@@ -11,6 +11,8 @@ on:
     paths:
       - 'immich-api/**'
       - 'scripts/immich_server.py'
+      - 'mobile/src/main/java/fi/nikosavola/immichwear/datalayer/WatchSignIn.kt'
+      - 'mobile/src/test/java/fi/nikosavola/immichwear/datalayer/RealServerSignInTest.kt'
       - 'wear/src/main/java/fi/nikosavola/immichwear/data/**'
       - 'wear/src/test/java/fi/nikosavola/immichwear/data/RealServerTest.kt'
       - '.github/workflows/immich-versions.yml'
@@ -49,8 +51,10 @@ jobs:
         env:
           IMMICH: ${{ matrix.immich }}
         run: python3 scripts/immich_server.py "$IMMICH" >> "$GITHUB_ENV"
-      - name: Run the watch's requests
-        run: ./gradlew :wear:testDirectDebugUnitTest --tests '*RealServerTest*' --no-daemon
+      - name: Run the requests of the watch and the phone
+        run: >-
+          ./gradlew :wear:testDirectDebugUnitTest --tests '*RealServerTest*'
+          :mobile:testDebugUnitTest --tests '*RealServerSignInTest*' --no-daemon --continue
       - name: Show what the server said
         if: failure()
         run: docker ps --all --quiet | xargs --max-args=1 docker logs --tail 80
