@@ -12,6 +12,8 @@ import fi.nikosavola.immichwear.data.api.dto.SmartSearchRequest
 import fi.nikosavola.immichwear.data.api.dto.UpdateAssetRequest
 import fi.nikosavola.immichwear.data.api.dto.UserDto
 import fi.nikosavola.immichwear.data.api.dto.VISIBILITY_TIMELINE
+import fi.nikosavola.immichwear.data.api.hasScheme
+import fi.nikosavola.immichwear.data.api.normalizeServerUrl
 import java.io.IOException
 import java.time.LocalDate
 import java.time.ZoneId

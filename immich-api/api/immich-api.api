@@ -7,6 +7,8 @@ public final class fi/nikosavola/immichwear/data/api/AssetThumbnailSize : java/l
 }
 
 public abstract interface class fi/nikosavola/immichwear/data/api/ImmichApi {
+	public abstract fun createApiKey (Ljava/lang/String;Lfi/nikosavola/immichwear/data/api/dto/ApiKeyRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun deleteApiKey (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun getAlbum (Ljava/lang/String;Ljava/lang/Boolean;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun getAlbum$default (Lfi/nikosavola/immichwear/data/api/ImmichApi;Ljava/lang/String;Ljava/lang/Boolean;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun getAlbums (Ljava/lang/Boolean;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -16,6 +18,8 @@ public abstract interface class fi/nikosavola/immichwear/data/api/ImmichApi {
 	public abstract fun getCurrentUser (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun getMemories (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun getServerVersion (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun login (Lfi/nikosavola/immichwear/data/api/dto/PasswordLogin;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun logout (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun ping (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun searchMetadata (Lfi/nikosavola/immichwear/data/api/dto/MetadataSearchRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun searchSmart (Lfi/nikosavola/immichwear/data/api/dto/SmartSearchRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -50,6 +54,11 @@ public final class fi/nikosavola/immichwear/data/api/ServerAccess {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
 	public final fun getApiKey ()Ljava/lang/String;
 	public final fun getBaseUrl ()Ljava/lang/String;
+}
+
+public final class fi/nikosavola/immichwear/data/api/ServerUrlNormalizerKt {
+	public static final fun hasScheme (Ljava/lang/String;)Z
+	public static final fun normalizeServerUrl (Ljava/lang/String;)Ljava/lang/String;
 }
 
 public final class fi/nikosavola/immichwear/data/api/dto/AlbumDto {
@@ -87,6 +96,49 @@ public final synthetic class fi/nikosavola/immichwear/data/api/dto/AlbumDto$$ser
 }
 
 public final class fi/nikosavola/immichwear/data/api/dto/AlbumDto$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class fi/nikosavola/immichwear/data/api/dto/ApiKeyDto {
+	public static final field Companion Lfi/nikosavola/immichwear/data/api/dto/ApiKeyDto$Companion;
+	public fun <init> (Ljava/lang/String;)V
+	public final fun getId ()Ljava/lang/String;
+}
+
+public final synthetic class fi/nikosavola/immichwear/data/api/dto/ApiKeyDto$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lfi/nikosavola/immichwear/data/api/dto/ApiKeyDto$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lfi/nikosavola/immichwear/data/api/dto/ApiKeyDto;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lfi/nikosavola/immichwear/data/api/dto/ApiKeyDto;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class fi/nikosavola/immichwear/data/api/dto/ApiKeyDto$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class fi/nikosavola/immichwear/data/api/dto/ApiKeyRequest {
+	public static final field Companion Lfi/nikosavola/immichwear/data/api/dto/ApiKeyRequest$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/util/List;)V
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPermissions ()Ljava/util/List;
+}
+
+public final synthetic class fi/nikosavola/immichwear/data/api/dto/ApiKeyRequest$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lfi/nikosavola/immichwear/data/api/dto/ApiKeyRequest$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lfi/nikosavola/immichwear/data/api/dto/ApiKeyRequest;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lfi/nikosavola/immichwear/data/api/dto/ApiKeyRequest;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class fi/nikosavola/immichwear/data/api/dto/ApiKeyRequest$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
@@ -177,6 +229,29 @@ public final class fi/nikosavola/immichwear/data/api/dto/AssetTypeEnum : java/la
 }
 
 public final class fi/nikosavola/immichwear/data/api/dto/AssetTypeEnum$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class fi/nikosavola/immichwear/data/api/dto/CreatedApiKey {
+	public static final field Companion Lfi/nikosavola/immichwear/data/api/dto/CreatedApiKey$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lfi/nikosavola/immichwear/data/api/dto/ApiKeyDto;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lfi/nikosavola/immichwear/data/api/dto/ApiKeyDto;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getKeyId ()Ljava/lang/String;
+	public final fun getSecret ()Ljava/lang/String;
+}
+
+public final synthetic class fi/nikosavola/immichwear/data/api/dto/CreatedApiKey$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lfi/nikosavola/immichwear/data/api/dto/CreatedApiKey$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lfi/nikosavola/immichwear/data/api/dto/CreatedApiKey;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lfi/nikosavola/immichwear/data/api/dto/CreatedApiKey;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class fi/nikosavola/immichwear/data/api/dto/CreatedApiKey$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
@@ -332,6 +407,28 @@ public final class fi/nikosavola/immichwear/data/api/dto/MetadataSearchRequest$C
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
+public final class fi/nikosavola/immichwear/data/api/dto/PasswordLogin {
+	public static final field Companion Lfi/nikosavola/immichwear/data/api/dto/PasswordLogin$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun getEmail ()Ljava/lang/String;
+	public final fun getPassword ()Ljava/lang/String;
+}
+
+public final synthetic class fi/nikosavola/immichwear/data/api/dto/PasswordLogin$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lfi/nikosavola/immichwear/data/api/dto/PasswordLogin$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lfi/nikosavola/immichwear/data/api/dto/PasswordLogin;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lfi/nikosavola/immichwear/data/api/dto/PasswordLogin;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class fi/nikosavola/immichwear/data/api/dto/PasswordLogin$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
 public final class fi/nikosavola/immichwear/data/api/dto/SearchAssetResponse {
 	public static final field Companion Lfi/nikosavola/immichwear/data/api/dto/SearchAssetResponse$Companion;
 	public fun <init> (Ljava/util/List;Ljava/lang/String;)V
@@ -444,6 +541,27 @@ public final synthetic class fi/nikosavola/immichwear/data/api/dto/ServerVersion
 }
 
 public final class fi/nikosavola/immichwear/data/api/dto/ServerVersionResponse$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class fi/nikosavola/immichwear/data/api/dto/SessionDto {
+	public static final field Companion Lfi/nikosavola/immichwear/data/api/dto/SessionDto$Companion;
+	public fun <init> (Ljava/lang/String;)V
+	public final fun getAuthorization ()Ljava/lang/String;
+}
+
+public final synthetic class fi/nikosavola/immichwear/data/api/dto/SessionDto$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lfi/nikosavola/immichwear/data/api/dto/SessionDto$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lfi/nikosavola/immichwear/data/api/dto/SessionDto;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lfi/nikosavola/immichwear/data/api/dto/SessionDto;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class fi/nikosavola/immichwear/data/api/dto/SessionDto$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 

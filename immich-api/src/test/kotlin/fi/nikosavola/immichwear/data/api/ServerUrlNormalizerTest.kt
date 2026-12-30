@@ -1,4 +1,4 @@
-package fi.nikosavola.immichwear.data
+package fi.nikosavola.immichwear.data.api
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
