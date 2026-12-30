@@ -60,8 +60,10 @@ class PagedAssetsViewModel(
   fun refresh(): Job = viewModelScope.launch {
     mutableIsRefreshing.value = true
     val latest = loadPagedAssets(page = null, existing = emptyList(), fetch = fetch)
+    // The cache has less than what is on screen.
+    val isLive = latest is TimelineUiState.Loaded && !latest.isFromCache
     fetched.update { shown ->
-      if (latest is TimelineUiState.Error && shown is TimelineUiState.Loaded) {
+      if (!isLive && shown is TimelineUiState.Loaded) {
         shown.copy(isFromCache = true)
       } else {
         removedIds.value = emptySet()
