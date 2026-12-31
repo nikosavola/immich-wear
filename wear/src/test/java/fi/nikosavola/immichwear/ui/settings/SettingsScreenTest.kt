@@ -12,6 +12,7 @@ import androidx.compose.ui.test.SemanticsMatcher.Companion.expectValue
 import androidx.compose.ui.test.SemanticsMatcher.Companion.keyNotDefined
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -28,10 +29,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
 import fi.nikosavola.immichwear.API_KEY
+import fi.nikosavola.immichwear.BuildConfig
 import fi.nikosavola.immichwear.FakeImmich
 import fi.nikosavola.immichwear.R
 import fi.nikosavola.immichwear.assumeFormOnWatch
+import fi.nikosavola.immichwear.datalayer.phoneAppOpener
 import fi.nikosavola.immichwear.string
 import fi.nikosavola.immichwear.waitForText
 import kotlinx.coroutines.runBlocking
@@ -43,6 +47,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 private const val EMAIL = "user@example.com"
@@ -319,5 +324,41 @@ class SettingsScreenTest {
     composeRule.onNodeWithContentDescription("Dismiss").performClick()
 
     composeRule.waitForText(string(R.string.settings_signed_in))
+  }
+
+  @Test
+  @Config(qualifiers = "w227dp-h227dp-round")
+  fun `the phone app can be opened from the watch`() {
+    var works = false
+    val viewModel = SettingsViewModel(immich.repository, immich.settingsStore)
+    composeRule.setContent {
+      SettingsScreen(viewModel, supportsDirectLogin = false, openPhoneApp = { works })
+    }
+    composeRule.waitForText(string(R.string.settings_open_phone_app))
+    val button = composeRule.onNodeWithText(string(R.string.settings_open_phone_app))
+
+    button.performClick()
+    composeRule.waitForText(string(R.string.settings_phone_app_failed))
+    composeRule.waitForIdle()
+    composeRule.onNodeWithText(string(R.string.settings_phone_app_failed)).assertIsDisplayed()
+    assertIsSpoken(R.string.settings_phone_app_failed)
+
+    works = true
+    button.performClick()
+    composeRule.waitForText(string(R.string.settings_phone_app_opened))
+  }
+
+  @Test
+  fun `only the build for Google Play offers its phone app`() {
+    val viewModel = SettingsViewModel(immich.repository, immich.settingsStore)
+    val opener = phoneAppOpener(ApplicationProvider.getApplicationContext())
+    composeRule.setContent {
+      SettingsScreen(viewModel, supportsDirectLogin = true, openPhoneApp = opener)
+    }
+    composeRule.waitForText(string(R.string.settings_server_url_label))
+
+    composeRule
+      .onAllNodesWithText(string(R.string.settings_open_phone_app))
+      .assertCountEquals(if (BuildConfig.FLAVOR == "playstore") 1 else 0)
   }
 }

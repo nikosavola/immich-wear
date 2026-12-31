@@ -2,7 +2,6 @@ package fi.nikosavola.immichwear.datalayer
 
 import android.content.Context
 import com.google.android.gms.common.api.ApiException
-import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.Wearable
 import java.util.UUID
@@ -10,14 +9,18 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** What happened after [WatchLoginSender.send] returned. */
+/** How a sign-in ended. */
 sealed interface LoginOutcome {
   /**
    * [stats] is null if the watch's own follow-up stats fetch failed - the login still succeeded.
    */
   data class Success(val stats: LoginStats?) : LoginOutcome
 
+  /** The watch got the details, but could not sign in with them. */
   data class Failure(val message: String) : LoginOutcome
+
+  /** The phone could not sign in, so nothing was sent to the watch. */
+  data class SignInFailed(val problem: SignInProblem) : LoginOutcome
 
   /**
    * No node reachable is advertising [LOGIN_CAPABILITY] - Immich Wear isn't installed, or the watch
@@ -25,8 +28,13 @@ sealed interface LoginOutcome {
    */
   data object NoWatchFound : LoginOutcome
 
-  /** The message never got a reply within [RESULT_TIMEOUT_MS], or the send itself failed. */
+  /** The message could not be sent, so the watch doesn't have the details. */
   data object SendFailed : LoginOutcome
+
+  /**
+   * No reply that makes sense came within [RESULT_TIMEOUT_MS]. The watch may still have signed in.
+   */
+  data object NoReply : LoginOutcome
 }
 
 // The watch may need 10 seconds to connect to a slow server, 30 for its answer and 5 for the
@@ -39,24 +47,9 @@ private const val RESULT_TIMEOUT_MS = 60_000L
  * side for the other end of this exchange.
  */
 class WatchLoginSender(private val context: Context) {
-  suspend fun send(serverUrl: String, apiKey: String): LoginOutcome {
-    val capabilityClient = Wearable.getCapabilityClient(context)
-    val messageClient = Wearable.getMessageClient(context)
-
-    val nodeId =
-      try {
-        capabilityClient
-          .getCapability(LOGIN_CAPABILITY, CapabilityClient.FILTER_REACHABLE)
-          .await()
-          .nodes
-          .firstOrNull()
-          ?.id
-      } catch (e: ApiException) {
-        null
-      } ?: return LoginOutcome.NoWatchFound
-
+  suspend fun send(nodeId: String, serverUrl: String, apiKey: String): LoginOutcome {
     val request = LoginRequest(serverUrl, apiKey, id = UUID.randomUUID().toString())
-    return exchangeLogin(messageClient, nodeId, request)
+    return exchangeLogin(Wearable.getMessageClient(context), nodeId, request)
   }
 }
 
@@ -68,7 +61,7 @@ internal suspend fun exchangeLogin(
 ): LoginOutcome =
   try {
     withTimeoutOrNull(RESULT_TIMEOUT_MS) { awaitResultAfterSending(messageClient, nodeId, request) }
-      ?: LoginOutcome.SendFailed
+      ?: LoginOutcome.NoReply
   } catch (e: ApiException) {
     LoginOutcome.SendFailed
   }
@@ -104,7 +97,7 @@ private suspend fun awaitResultAfterSending(
 // Services, since it's the only piece of the phone->watch round trip that's a pure function.
 internal fun toOutcome(result: LoginResult?): LoginOutcome =
   when {
-    result == null -> LoginOutcome.SendFailed
+    result == null -> LoginOutcome.NoReply
     result.success -> LoginOutcome.Success(stats = result.stats)
     else -> LoginOutcome.Failure(result.errorMessage ?: "Unknown error")
   }

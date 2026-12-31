@@ -1,6 +1,8 @@
 package fi.nikosavola.immichwear.data.api
 
+import fi.nikosavola.immichwear.data.api.dto.ApiKeyRequest
 import fi.nikosavola.immichwear.data.api.dto.MetadataSearchRequest
+import fi.nikosavola.immichwear.data.api.dto.PasswordLogin
 import java.io.IOException
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
@@ -137,6 +139,45 @@ class ImmichApiFactoryTest {
       // Only the first request (the redirect response itself) should have gone out; following it
       // would carry the x-api-key header to whatever host Location names.
       assertEquals(1, server.requestCount)
+    }
+  }
+
+  @Test
+  fun `a session makes a key, deletes it and ends, without an api key header`() {
+    runTest {
+      val api = createImmichClients { ServerAccess(server.url("/").toString(), null) }.api
+      server.enqueue(MockResponse().setResponseCode(201).setBody("""{"accessToken": "token"}"""))
+      server.enqueue(MockResponse().setBody("""{"secret": "key", "apiKey": {"id": "key-1"}}"""))
+      server.enqueue(MockResponse().setResponseCode(204))
+      server.enqueue(MockResponse().setBody("""{"successful": true, "redirectUri": "/"}"""))
+
+      val session = api.login(PasswordLogin("demo@example.com", "secret"))
+      val key =
+        api.createApiKey(session.authorization, ApiKeyRequest("Immich Wear", listOf("user.read")))
+      api.deleteApiKey(session.authorization, requireNotNull(key.keyId))
+      api.logout(session.authorization)
+
+      assertEquals("key", key.secret)
+      val login = server.takeRequest()
+      assertEquals("POST /api/auth/login HTTP/1.1", login.requestLine)
+      assertEquals(
+        """{"email":"demo@example.com","password":"secret"}""",
+        login.body.readUtf8(),
+      )
+      val create = server.takeRequest()
+      assertEquals("POST /api/api-keys HTTP/1.1", create.requestLine)
+      assertEquals(
+        """{"name":"Immich Wear","permissions":["user.read"]}""",
+        create.body.readUtf8(),
+      )
+      val delete = server.takeRequest()
+      assertEquals("DELETE /api/api-keys/key-1 HTTP/1.1", delete.requestLine)
+      val logout = server.takeRequest()
+      assertEquals("POST /api/auth/logout HTTP/1.1", logout.requestLine)
+      for (request in listOf(create, delete, logout)) {
+        assertEquals("Bearer token", request.getHeader("Authorization"))
+        assertNull(request.getHeader("x-api-key"))
+      }
     }
   }
 }

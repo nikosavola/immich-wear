@@ -1,3 +1,4 @@
+- Sign in on your phone with your Immich email and password
 - Search your photos by describing them
 - Put a random favorite on your watch face
 - Shared albums show everyone's photos, also on older servers

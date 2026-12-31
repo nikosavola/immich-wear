@@ -27,10 +27,11 @@ from a tile, all from your wrist. Not affiliated with or endorsed by the Immich 
 ## Requirements
 
 - A Wear OS 3+ watch (Android API 30 or newer)
-- A self-hosted [Immich](https://immich.app/) server you can reach from the watch, and an API
-  key for it (**Account settings > API Keys** in the Immich web UI). The key needs the permissions
-  `user.read`, `asset.read`, `asset.view`, `asset.update`, `asset.statistics`, `album.read` and
-  `memory.read`.
+- A self-hosted [Immich](https://immich.app/) server you can reach from the watch. The phone app
+  signs in with your email and password, and makes an API key for the watch. To sign in on the
+  watch, or if your server has no password login, make a key yourself (**Account settings > API
+  Keys** in the Immich web UI). It needs the permissions `user.read`, `asset.read`, `asset.view`,
+  `asset.update`, `asset.statistics`, `album.read` and `memory.read`.
 
 ## Installation
 
@@ -67,8 +68,9 @@ This app ships as three flavors with different sign-in flows:
   option if you're building from source for yourself.
 - **`playstore`** - the flavor intended for eventual Play Store distribution. Wear OS's Play
   Store guidelines discourage typing credentials on a watch, so this flavor hides that entry
-  entirely: install the **Immich Wear** companion app on your phone, sign in there, and it
-  pushes the server URL and API key to the watch over the Wear OS Data Layer.
+  entirely: install the **Immich Wear** companion app on your phone, sign in there with your
+  email and password or an API key, and it sends the server URL and an API key to the watch over
+  the Wear OS Data Layer. Each app offers to open the store page of the other one if it's missing.
 - **`fdroid`** - like `direct`, without the companion app, which needs Google Play Services.
 
 Either way, sign-in happens exactly once - after that, the watch app works entirely on its own.
@@ -90,8 +92,9 @@ Either way, sign-in happens exactly once - after that, the watch app works entir
 
 ## Privacy
 
-Your API key is encrypted at rest (AES/GCM via the Android Keystore) and never leaves the
-watch except in requests to the Immich server address you configured. Nothing is collected,
+The watch encrypts your API key at rest (AES/GCM via the Android Keystore) and sends it only
+to the Immich server address you configured. Your password goes only to that server, and neither
+app stores it. Nothing is collected,
 logged, or sent anywhere by this app's developer.
 
 ## Published packages

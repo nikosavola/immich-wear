@@ -4,9 +4,13 @@ import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.remember
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import fi.nikosavola.immichwear.datalayer.WatchLoginSender
+import fi.nikosavola.immichwear.datalayer.WatchSignIn
+import fi.nikosavola.immichwear.datalayer.WatchStore
+import fi.nikosavola.immichwear.datalayer.Watches
 import fi.nikosavola.immichwear.ui.theme.LoginTheme
 
 class MainActivity : ComponentActivity() {
@@ -21,8 +25,16 @@ class MainActivity : ComponentActivity() {
       isAppearanceLightNavigationBars = isDay
     }
     setContent {
-      val viewModel = viewModel { LoginViewModel(WatchLoginSender(applicationContext)::send) }
-      LoginTheme { LoginScreen(viewModel = viewModel) }
+      val viewModel = viewModel {
+        val watches = Watches(applicationContext)
+        val signIn = WatchSignIn(watches::find, WatchLoginSender(applicationContext)::send)
+        LoginViewModel(signIn::signIn, watches.status)
+      }
+      val openStore = remember {
+        val store = WatchStore(applicationContext)
+        if (store.matchesThisApp) store::open else null
+      }
+      LoginTheme { LoginScreen(viewModel, openStore) }
     }
   }
 }

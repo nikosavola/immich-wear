@@ -283,4 +283,12 @@ class ImmichDtoSerializationTest {
       immichJson.decodeFromString(UpdateAssetRequest.serializer(), """{"isFavorite": false}""")
     assertFalse(decoded.isFavorite)
   }
+
+  @Test
+  fun `the id of a new key is at the top since version 3-2`() {
+    fun idIn(json: String) = immichJson.decodeFromString<CreatedApiKey>(json).keyId
+
+    assertEquals("key-1", idIn("""{"secret": "s", "apiKey": {"id": "key-1", "name": "n"}}"""))
+    assertEquals("key-1", idIn("""{"secret": "s", "id": "key-1", "name": "n"}"""))
+  }
 }

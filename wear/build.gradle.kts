@@ -92,6 +92,10 @@ android {
         manifest.srcFile("src/googlePlayServices/AndroidManifest.xml")
       }
     }
+    // The counterpart of the PhoneAppOpener in src/playstore.
+    for (flavor in listOf("direct", "fdroid")) {
+      getByName(flavor) { kotlin.directories.add("src/withoutPlayStore/java") }
+    }
   }
 
   signingConfigs {
@@ -193,6 +197,7 @@ dependencies {
   "directImplementation"(libs.kotlinx.coroutines.play.services)
   "playstoreImplementation"(libs.play.services.wearable)
   "playstoreImplementation"(libs.kotlinx.coroutines.play.services)
+  "playstoreImplementation"(libs.wear.remote.interactions)
 
   testImplementation(libs.junit)
   testImplementation(libs.okhttp.mockwebserver)
