@@ -36,8 +36,8 @@ RepoType: git
 Repo: https://github.com/nikosavola/immich-wear
 
 Builds:
-  - versionName: '0.1.8'
-    versionCode: 1009
+  - versionName: '0.1.9'
+    versionCode: 1010
     commit: __CI_COMMIT_SHA__
     subdir: wear
     gradle:
@@ -80,5 +80,5 @@ Builds:
 # added elsewhere.
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 0.1.8
-CurrentVersionCode: 1009
+CurrentVersion: 0.1.9
+CurrentVersionCode: 1010

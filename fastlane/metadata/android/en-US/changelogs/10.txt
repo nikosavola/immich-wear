@@ -1,0 +1,3 @@
+- Sign in with your Immich email and password. The app makes the API key for you
+- Shows whether your watch is connected and has the app
+- Opens the store page on the watch when the app is missing there
